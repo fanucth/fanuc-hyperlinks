@@ -70,7 +70,7 @@ function clRender(){
       <td class="num">${c ? cK(c.total_km) + ' km' : '<span class="dash">—</span>'}${c ? `<div class="fc-mut" style="font-size:calc(12px * var(--ts,1))">${cK(c.litres)} L</div>` : ''}</td>
       <td class="num">${num(b.gasoline)}</td><td class="num">${num(b.tollgate)}</td><td class="num">${num(other)}</td><td class="num">${num(b.adjustment)}</td>
       <td class="num total">${money(b.total)}</td>
-      <td>${b.pay_status === 'paid' ? '<span class="fc-badge fc-badge--ok">Approved, awaiting payment</span>' : '<span class="fc-badge fc-badge--warn">Pending</span>'}</td>
+      <td>${advStateBadge(b)}</td>
       <td><button type="button" class="bar-btn" data-edit="${b.id}">${b.pay_status === 'paid' ? 'View' : 'Edit'}</button></td></tr>`;
   }).join('') : `<tr><td colspan="11"><div class="fc-empty"><div class="fc-empty__title">${CL.bills.length ? 'No one matches' : 'No claims in this month yet'}</div>
       <p>${CL.bills.length ? '' : 'Use “New claim” or the list of people below.'}</p></div></td></tr>`;
