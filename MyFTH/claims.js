@@ -40,16 +40,19 @@ async function clLoad(){
   if (!/^\d{4}-\d{2}$/.test(m)) { $('clStatus').textContent = 'Choose a billing month.'; return; }
   CL.month = m;
   await clLoadEmps();
-  const [b, c, pv, nm, sb2] = await Promise.all([
+  const [b, pv, sb2] = await Promise.all([
     sb.from('fuel_bills').select('*').eq('billing_month', m).order('id'),
-    sb.from('fuel_calc_v').select('*').eq('billing_month', m),
     sb.from('fuel_bills').select('employee_id,car_no,cost_center,bill_type').eq('billing_month', clPrevMonth(m)),
-    sb.rpc('fuel_advice_rows', { p_month: m, p_ids: null }),            // names / employee ID / department of every bill (also for people who have left)
     sb.from('fuel_claim_submissions').select('*').eq('status', 'submitted').order('submitted_at'),   // waiting for review, every month
   ]);
   if (b.error) { toast('Could not load the bills: ' + b.error.message, true); return; }
   CL.bills = b.data || [];
-  CL.calcs = new Map((c.data || []).map(x => [x.employee_id, x]));       // empty when 017 is not installed
+  const ids = CL.bills.map(x => x.id);
+  const [c, nm] = ids.length ? await Promise.all([
+    sb.rpc('fuel_calc_for_bills', { p_ids: ids }),                      // per bill: a month can hold a normal and a back-pay bill of the same person
+    sb.rpc('fuel_advice_rows', { p_month: null, p_ids: ids }),          // names / employee ID / department of every bill (also for people who have left)
+  ]) : [{}, {}];
+  CL.calcs = new Map((c.data || []).map(x => [x.bill_id, x]));           // empty when 017 is not installed
   CL.prev = pv.data || [];
   CL.names = new Map((nm.data || []).map(r => [r.id, r]));
   CL.subs = sb2.error ? [] : (sb2.data || []);                            // empty when 021 is not installed
@@ -59,13 +62,13 @@ async function clLoad(){
 function clRender(){
   const q = $('clSearch').value.trim().toLowerCase();
   const num = v => Number(v) ? money(v) : '<span class="dash">—</span>';
-  const rows = CL.bills.map(b => ({ b, n: CL.names.get(b.id) || {}, c: CL.calcs.get(b.employee_id) }))
+  const rows = CL.bills.map(b => ({ b, n: CL.names.get(b.id) || {}, c: CL.calcs.get(b.id) }))
     .filter(r => !q || `${r.n.fname} ${r.n.lname} ${r.n.employee_no} ${r.n.department} ${r.b.car_no}`.toLowerCase().includes(q));
   CL.shown = rows;                                              // used by Export Excel
   $('clBody').innerHTML = rows.length ? rows.map(({ b, n, c }) => {
     const other = Number(b.car_wash) + Number(b.parking_fee) + Number(b.car_rental) + Number(b.fnd) + Number(b.taxi) + Number(b.hotel_fee) + Number(b.misc) + Number(b.vat) + Number(b.wt);
     return `<tr>
-      <td><strong>${esc(n.fname || '?')} ${esc(n.lname || '')}</strong><div class="fc-mut" style="font-size:calc(12px * var(--ts,1))">${esc(n.employee_no || '')}${CL.byId.has(b.employee_id) ? '' : ' · not active'}</div></td>
+      <td><strong>${esc(n.fname || '?')} ${esc(n.lname || '')}</strong><div class="fc-mut" style="font-size:calc(12px * var(--ts,1))">${esc(n.employee_no || '')}${CL.byId.has(b.employee_id) ? '' : ' · not active'}</div>${advIsBack(b) ? `<span class="fc-badge fc-badge--info">Back-pay · payment round ${esc(b.pay_month)}</span>` : ''}</td>
       <td>${esc(n.department || '—')}</td><td>${esc(b.car_no || '—')}</td>
       <td class="num">${c ? cK(c.total_km) + ' km' : '<span class="dash">—</span>'}${c ? `<div class="fc-mut" style="font-size:calc(12px * var(--ts,1))">${cK(c.litres)} L</div>` : ''}</td>
       <td class="num">${num(b.gasoline)}</td><td class="num">${num(b.tollgate)}</td><td class="num">${num(other)}</td><td class="num">${num(b.adjustment)}</td>
@@ -196,7 +199,8 @@ async function clSave(ev){
         p_employee: cur.empId, p_month: cur.month, p_car_no: p.car_no, p_cost_center: p.cost_center, p_bill_type: p.bill_type, p_odometer: p.odometer,
         p_total_km: p.total_km, p_private_km: p.private_km, p_litres: p.litres, p_fuel_amount: p.fuel_amount, p_tax_km: p.tax_km, p_tax_toll: p.tax_toll, p_gasoline: p.gasoline,
         p_tollgate: p.tollgate, p_car_wash: p.car_wash, p_parking_fee: p.parking_fee, p_car_rental: p.car_rental, p_fnd: p.fnd, p_taxi: p.taxi, p_hotel_fee: p.hotel_fee,
-        p_misc: p.misc, p_vat: p.vat, p_adjustment: p.adjustment, p_wt: p.wt, p_remark: p.remark });
+        p_misc: p.misc, p_vat: p.vat, p_adjustment: p.adjustment, p_wt: p.wt, p_remark: p.remark,
+        ...(cur.bill && cur.bill.pay_month ? { p_bill: cur.bill.id } : {}) });              // a back-pay bill is edited by its own id (026_back_pay.sql)
       if (error) return clFail(error);
       clClose(); toast('Claim saved'); await clLoad();
     } else if (cur.mode === 'review') {
@@ -288,7 +292,7 @@ function wireClaims(){
   $('clMonth').onchange = clLoad;
   $('clSearch').oninput = clRender;
   $('clBody').addEventListener('click', ev => { const b = ev.target.closest('[data-edit]'); if (!b) return; const bill = CL.bills.find(x => x.id === +b.dataset.edit);
-    if (bill) clOpen({ mode: 'admin', empId: bill.employee_id, month: CL.month, bill, calc: CL.calcs.get(bill.employee_id) || null, prefill: CL.prev.find(x => x.employee_id === bill.employee_id) }); });
+    if (bill) clOpen({ mode: 'admin', empId: bill.employee_id, month: CL.month, bill, calc: CL.calcs.get(bill.id) || null, prefill: CL.prev.find(x => x.employee_id === bill.employee_id) }); });
   const addNew = id => clOpen({ mode: 'admin', empId: id, month: CL.month, bill: null, calc: null, prefill: CL.prev.find(x => x.employee_id === id) || {} });
   $('clMissing').addEventListener('click', ev => { const b = ev.target.closest('[data-add]'); if (b) addNew(b.dataset.add); });
   $('clAddEmp').onchange = () => { const v = $('clAddEmp').value; $('clAddEmp').value = ''; if (v) addNew(v); };

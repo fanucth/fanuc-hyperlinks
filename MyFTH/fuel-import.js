@@ -11,7 +11,8 @@
 const MON = { jan:1, feb:2, mar:3, apr:4, may:5, jun:6, jul:7, aug:8, sep:9, oct:10, nov:11, dec:12 };
 let EMP = [];            // พนักงาน active (id,fname,lname,department) จาก RPC fuel_employee_lookup
 let IMP_ROWS = [];       // แถวที่อ่านจากไฟล์
-let IMP_EXISTING = new Set();   // "employee_id|billing_month" ที่มีบิลอยู่แล้ว
+let IMP_EXISTING = new Map();   // "employee_id|billing_month" ที่มีบิลอยู่แล้ว -> [{ round, total }]
+let IMP_PAY_OK = true;           // fuel_bills.pay_month exists (026_back_pay.sql installed) — needed for back-pay rows only
 let IMP_LAST_BATCH = null;
 let IMP_CALC_OK = true;           // fuel_calc exists (017_fuel_calc.sql installed)
 let IMP_CALC_EXISTING = new Set();   // "employee_id|billing_month" that already have calculation data
@@ -149,13 +150,15 @@ function parseSummarized(wb, fallbackMonth){
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
   const errs = errorCells(wb.Sheets[sn]);
   const cars = readCars(wb);
-  let blk = null, col = null;
+  let blk = null, col = null, round = null;             // round = payment round of the file = the month of its first block; a block of an earlier month below it is back-pay
   const out = [];
   rows.forEach((r, i) => {
     const text = r.filter(v => typeof v === 'string').join(' ');
     const t = /during\s+\d+\s*-\s*(\d+)\s+([A-Za-z]+)\s+(\d{4})/i.exec(text);
     if (t && MON[t[2].slice(0, 3).toLowerCase()]) {
-      blk = { y: +t[3], m: MON[t[2].slice(0, 3).toLowerCase()], last: +t[1] }; col = null; return;
+      blk = { y: +t[3], m: MON[t[2].slice(0, 3).toLowerCase()], last: +t[1] }; col = null;
+      if (!round) round = `${blk.y}-${String(blk.m).padStart(2, '0')}`;
+      return;
     }
     if (r.some(v => typeof v === 'string' && /name of staff/i.test(v))) { const c = mapCols(r); if (c) { col = c; return; } }
     if (!col) return;
@@ -189,7 +192,7 @@ function parseSummarized(wb, fallbackMonth){
       g, t: tl, w, p, o, ex, adj, computed, err: errText,
       warn: totalFile != null && Math.abs(totalFile - computed) > 0.01 ? `file total ${money(totalFile)} differs from calculated ${money(computed)}` : '',
       remark: col.remark != null ? (norm(r[col.remark]) || null) : null,
-      billing_month: `${b.y}-${mm}`, bill_date: `${b.y}-${mm}-${String(b.last).padStart(2, '0')}`,
+      billing_month: `${b.y}-${mm}`, pay_month: round && `${b.y}-${mm}` < round ? round : null, okBack: false, bill_date: `${b.y}-${mm}-${String(b.last).padStart(2, '0')}`,
       car_no: cars.get(f + '|' + rest) || null,
       cand: [], empId: null,
     });
@@ -201,6 +204,7 @@ function parseSummarized(wb, fallbackMonth){
     const c = calcs.find(x => x.month === r.billing_month && x.key === f + '|' + rest);
     if (!c) return;
     r.calc = c; r.calcWarn = [];
+    if (r.pay_month && c.car) r.car_no = c.car;          // back-pay: the car of that month, not the one in this month's sheet
     const k = calcCompute(c);
     if (Math.abs(k.claim - r.g) > 0.005) r.calcWarn.push(`Gasoline ${money(r.g)} differs from the calculation ${money(k.claim)}`);
     if (Math.abs(k.diff) > 0.005) r.calcWarn.push(`difference ${money(k.diff)} (should be 0.00)`);
@@ -208,20 +212,29 @@ function parseSummarized(wb, fallbackMonth){
   return out;
 }
 
-const calcPending = r => !!(r.calc && !r.err && r.empId && IMP_CALC_OK && !IMP_CALC_EXISTING.has(r.empId + '|' + r.billing_month));
+// back-pay: the calculation belongs to the bill itself and is saved together with it
+const calcPending = r => !!(r.calc && !r.err && r.empId && IMP_CALC_OK && (r.pay_month ? rowStatus(r) === 'ok' : !IMP_CALC_EXISTING.has(r.empId + '|' + r.billing_month)));
 
 const carOf = r => r.car_no || ((EMP.find(e => e.id === r.empId) || {}).car_no) || null;   // plate from Excel, else the one saved on the employee
 
+const impBills = r => IMP_EXISTING.get(r.empId + '|' + r.billing_month) || [];
+const sameMoney = (a, b) => Math.abs(Number(a) - Number(b)) < 0.005;
 function rowStatus(r){
   if (r.err) return 'bad';
   if (!r.empId) return 'pick';
-  if (IMP_EXISTING.has(r.empId + '|' + r.billing_month)) return 'dup';
-  return 'ok';
+  const have = impBills(r);
+  if (!r.pay_month) return have.length ? 'dup' : 'ok';
+  // back-pay: never pay the same thing twice
+  if (!IMP_PAY_OK) return 'nopay';
+  if (have.some(b => b.round === r.pay_month)) return 'dup';                       // this file was imported before
+  const twin = IMP_ROWS.find(x => x !== r && x.empId === r.empId && x.billing_month === r.billing_month && sameMoney(x.computed, r.computed));
+  if (have.some(b => sameMoney(b.total, r.computed)) || (twin && IMP_ROWS.indexOf(twin) < IMP_ROWS.indexOf(r))) return 'same';   // same person, month and amount
+  return have.length && !r.okBack ? 'ask' : 'ok';                                  // another amount for a month that already has a bill: the admin must confirm
 }
 
 function renderImport(){
-  const cnt = { ok: 0, pick: 0, dup: 0, bad: 0 }; let sum = 0;
-  IMP_ROWS.forEach(r => { const s = rowStatus(r); cnt[s]++; if (s === 'ok') sum += r.computed; });
+  const cnt = { ok: 0, pick: 0, dup: 0, bad: 0, same: 0, ask: 0, nopay: 0 }; let sum = 0, backN = 0, backSum = 0;
+  IMP_ROWS.forEach(r => { const s = rowStatus(r); cnt[s]++; if (s === 'ok') { sum += r.computed; if (r.pay_month) { backN++; backSum += r.computed; } } });
   const calcN = IMP_ROWS.filter(calcPending).length, calcWarnN = IMP_ROWS.filter(r => r.calcWarn && r.calcWarn.length).length, hasCalc = IMP_ROWS.some(r => r.calc);
   const empName = id => { const e = EMP.find(x => x.id === id); return e ? `${esc(e.fname)} ${esc(e.lname)}` : ''; };
 
@@ -238,26 +251,38 @@ function renderImport(){
     const badge = s === 'ok' ? '<span class="fc-badge fc-badge--ok">Ready</span>'
       : s === 'bad' ? '<span class="fc-badge fc-badge--danger">Excel error — not imported</span>'
       : s === 'dup' ? '<span class="fc-badge fc-badge--info">Already imported — skipped</span>'
+      : s === 'same' ? '<span class="fc-badge fc-badge--danger">Same amount already billed — not imported</span>'
+      : s === 'ask' ? '<span class="fc-badge fc-badge--warn">Already has a bill for this month</span>'
+      : s === 'nopay' ? '<span class="fc-badge fc-badge--warn">Back-pay needs 026_back_pay.sql — not imported</span>'
       : `<span class="fc-badge fc-badge--warn">${r.cand.length > 1 ? 'Duplicate name — pick one' : 'Not found — pick one'}</span>`;
     const n = v => v ? money(v) : '<span class="dash">—</span>';
-    return `<tr><td>${esc(r.billing_month)}</td><td>${esc(r.nameRaw)}</td><td>${who}</td>
+    // back-pay for a month that already has a bill: show what was billed, and ask before paying more
+    const old = r.pay_month && r.empId && s !== 'dup' ? impBills(r) : [];
+    const oldTxt = old.map(b => `<div class="fc-note" style="white-space:normal">Existing bill: ${money(b.total)} THB (payment round ${esc(b.round)})</div>`).join('')
+      + (s === 'ask' || (old.length && s === 'ok') ? `<label class="fc-note" style="display:flex;gap:6px;align-items:flex-start;white-space:normal;cursor:pointer"><input type="checkbox" data-okback="${i}" ${r.okBack ? 'checked' : ''}><span>Pay this in addition</span></label>` : '');
+    return `<tr><td>${esc(r.billing_month)}${r.pay_month ? `<div><span class="fc-badge fc-badge--info">Back-pay · payment round ${esc(r.pay_month)}</span></div>` : ''}</td><td>${esc(r.nameRaw)}</td><td${oldTxt ? ' style="min-width:220px"' : ''}>${who}${oldTxt}</td>
       <td>${esc(r.cc || '-')}</td><td>${esc(r.type || '-')}</td><td>${esc(carOf(r) || '-')}</td>
       <td class="num">${n(r.g)}</td><td class="num">${n(r.t)}</td>
       <td class="num">${n(r.w)}</td><td class="num">${n(r.p)}</td><td class="num">${n(r.o)}</td><td class="num">${n(r.adj)}</td>
       <td class="num total">${money(r.computed)}</td>
       <td>${r.calc ? `<button type="button" class="bar-btn" data-impcalc="${i}" title="Show the calculation">${cK(r.calc.a)} km · ${cK(r.calc.d)} L</button>` +
-          (IMP_CALC_EXISTING.has(r.empId + '|' + r.billing_month) ? ' <span class="fc-badge fc-badge--neutral">stored</span>' : calcPending(r) ? ' <span class="fc-badge fc-badge--ok">will save</span>' : '') +
+          (!r.pay_month && IMP_CALC_EXISTING.has(r.empId + '|' + r.billing_month) ? ' <span class="fc-badge fc-badge--neutral">stored</span>' : calcPending(r) ? ' <span class="fc-badge fc-badge--ok">will save</span>' : '') +
           (r.calcWarn.length ? `<div class="fc-note" style="color:var(--fc-warn);white-space:normal">Check: ${esc(r.calcWarn.join('; '))}</div>` : '')
         : '<span class="dash">—</span>'}</td>
       <td>${badge}${r.warn ? `<div class="fc-note" style="color:var(--fc-warn);white-space:normal">Check: ${esc(r.warn)}</div>` : ''}${r.err ? `<div class="fc-note" style="color:var(--fc-danger,#c0392b);white-space:normal">${esc(r.err)}</div>` : ''}</td></tr>`;
   }).join('');
 
   $('impBody').querySelectorAll('select[data-i]').forEach(sel => sel.onchange = () => {
-    IMP_ROWS[+sel.dataset.i].empId = sel.value || null; renderImport();
+    IMP_ROWS[+sel.dataset.i].empId = sel.value || null; IMP_ROWS[+sel.dataset.i].okBack = false; renderImport();
   });
+  $('impBody').querySelectorAll('input[data-okback]').forEach(x => x.onchange = () => { IMP_ROWS[+x.dataset.okback].okBack = x.checked; renderImport(); });
   $('impSummary').innerHTML =
     `<span class="fc-badge fc-badge--neutral">${IMP_ROWS.length} rows in file</span>` +
     `<span class="fc-badge fc-badge--ok">${cnt.ok} ready · ${money(sum)} THB</span>` +
+    (backN ? `<span class="fc-badge fc-badge--info">including ${backN} back-pay · ${money(backSum)} THB</span>` : '') +
+    (cnt.ask ? `<span class="fc-badge fc-badge--warn">${cnt.ask} back-pay to confirm</span>` : '') +
+    (cnt.same ? `<span class="fc-badge fc-badge--danger">${cnt.same} back-pay already billed (not imported)</span>` : '') +
+    (cnt.nopay ? `<span class="fc-badge fc-badge--warn">${cnt.nopay} back-pay waiting for 026_back_pay.sql (not imported)</span>` : '') +
     (cnt.pick ? `<span class="fc-badge fc-badge--warn">${cnt.pick} need an employee</span>` : '') +
     (cnt.dup ? `<span class="fc-badge fc-badge--info">${cnt.dup} already imported (skipped)</span>` : '') +
     (cnt.bad ? `<span class="fc-badge fc-badge--danger">${cnt.bad} with an Excel error (not imported)</span>` : '');
@@ -286,9 +311,11 @@ async function onPickFile(file){
     rows.forEach(r => { r.cand = matchEmp(r.nameRaw); r.empId = r.cand.length === 1 ? r.cand[0].id : null; });
 
     const months = [...new Set(rows.map(r => r.billing_month))];
-    const ex = await sb.from('fuel_bills').select('employee_id,billing_month').in('billing_month', months).limit(5000);
+    const ex = await sb.from('fuel_bills').select('*').in('billing_month', months).limit(5000);
     if (ex.error) throw new Error('Could not check existing bills: ' + ex.error.message);
-    IMP_EXISTING = new Set((ex.data || []).map(b => b.employee_id + '|' + b.billing_month));
+    IMP_EXISTING = new Map();
+    (ex.data || []).forEach(b => { const k = b.employee_id + '|' + b.billing_month; if (!IMP_EXISTING.has(k)) IMP_EXISTING.set(k, []); IMP_EXISTING.get(k).push({ round: b.pay_month || b.billing_month, total: b.total }); });
+    IMP_PAY_OK = !rows.some(r => r.pay_month) || !(await sb.from('fuel_bills').select('pay_month').limit(1)).error;
     const ec = await sb.from('fuel_calc').select('employee_id,billing_month').in('billing_month', months).limit(5000);
     IMP_CALC_OK = !ec.error;                      // error = table not installed yet (017_fuel_calc.sql)
     IMP_CALC_EXISTING = new Set((ec.data || []).map(b => b.employee_id + '|' + b.billing_month));
@@ -325,21 +352,24 @@ async function doImport(){
 
 async function doImportRun(){
   const todo = IMP_ROWS.filter(r => rowStatus(r) === 'ok');
-  const calcTodo = IMP_ROWS.filter(calcPending);
+  const calcTodo = IMP_ROWS.filter(r => !r.pay_month && calcPending(r)), backTodo = todo.filter(r => r.pay_month);
   if (!todo.length && !calcTodo.length) return;
   const total = todo.reduce((s, r) => s + r.computed, 0);
-  const ask = (todo.length ? `Import ${todo.length} bill${todo.length === 1 ? '' : 's'} totalling ${money(total)} THB?\nEmployees will see their own bills immediately, with status "Pending".` : 'Save the calculation details only (the bills are already imported)?')
-    + (calcTodo.length ? `\n\nThe calculation details of ${calcTodo.length} bill${calcTodo.length === 1 ? '' : 's'} (km, litres, fuel bill, tax columns) will be saved too.` : '');
+  const T = s => (window.FTHLang ? FTHLang.tr(s) : s), calcAll = calcTodo.length + backTodo.filter(calcPending).length;       // each paragraph is translated on its own
+  const ask = [todo.length ? `Import ${todo.length} bill${todo.length === 1 ? '' : 's'} totalling ${money(total)} THB?\nEmployees will see their own bills immediately, with status "Pending".` : 'Save the calculation details only (the bills are already imported)?',
+    backTodo.length ? `Includes ${backTodo.length} back-pay bill${backTodo.length === 1 ? '' : 's'} (${money(backTodo.reduce((s, r) => s + r.computed, 0))} THB), paid in round ${backTodo[0].pay_month}.` : '',
+    calcAll ? `The calculation details of ${calcAll} bill${calcAll === 1 ? '' : 's'} (km, litres, fuel bill, tax columns) will be saved too.` : ''].filter(Boolean).map(T).join('\n\n');
   if (!confirm(ask)) return;
 
   const { data: { user } } = await sb.auth.getUser();
   const batch = uuid4();
   const withExtra = todo.some(r => Object.values(r.ex || {}).some(Boolean));     // expense types need 019_fuel_expense_types.sql
-  const recs = todo.map(r => ({
+  const rec = r => ({
     employee_id: r.empId, bill_date: r.bill_date, billing_month: r.billing_month, cost_center: r.cc, bill_type: r.type,
     car_no: carOf(r), gasoline: r.g, tollgate: r.t, car_wash: r.w, parking_fee: r.p, ...(withExtra ? r.ex : {}), adjustment: r.adj,
     remark: r.remark, created_by: user?.email || null, import_batch: batch,
-  }));
+  });
+  const recs = todo.filter(r => !r.pay_month).map(rec);
   $('btnDoImport').disabled = true; $('btnDoImport').textContent = 'Importing… please wait';
   let done = 0, err = '';
   for (let i = 0; i < recs.length; i += 200) {
@@ -347,8 +377,19 @@ async function doImportRun(){
     if (error) { err = error.message; break; }
     done += Math.min(200, recs.length - i);
   }
-  // calculation details: only inserted when none exist yet for that employee + month (never overwrites)
+  // back-pay bills: one by one, because the calculation is tied to the id of its bill
   let calcDone = 0, calcErr = '';
+  for (const r of backTodo) {
+    if (err) break;
+    const ins = await sb.from('fuel_bills').insert({ ...rec(r), pay_month: r.pay_month }).select('id').single();
+    if (ins.error) { err = ins.error.message; break; }
+    done++;
+    if (!r.calc) continue;
+    const { error } = await sb.from('fuel_calc_back').insert({ bill_id: ins.data.id, car_no: r.calc.car || carOf(r), odometer: r.calc.odo, total_km: r.calc.a, private_km: r.calc.b,
+      litres: r.calc.d, fuel_amount: r.calc.e, tax_km: r.calc.tk, tax_toll: r.calc.tt, created_by: user?.email || null });
+    if (error) calcErr = error.message; else calcDone++;
+  }
+  // calculation details: only inserted when none exist yet for that employee + month (never overwrites)
   if (!err && calcTodo.length) {
     const crecs = calcTodo.map(r => ({
       employee_id: r.empId, billing_month: r.billing_month, car_no: r.calc.car || carOf(r), odometer: r.calc.odo,
@@ -365,7 +406,7 @@ async function doImportRun(){
   $('impPreview').classList.add('hidden');
   const box = $('impResult'); box.classList.remove('hidden');
   box.innerHTML = err
-    ? `<span class="fc-badge fc-badge--danger">Stopped after ${done} of ${recs.length}</span>
+    ? `<span class="fc-badge fc-badge--danger">Stopped after ${done} of ${todo.length}</span>
        <span class="fc-note">${esc(err)}${done ? ' — undo this import, fix the problem, then import again so no data is left half-done.' : ''}</span>`
     : `<span class="fc-badge fc-badge--ok">${done ? `Imported ${done} bill${done === 1 ? '' : 's'}` : 'No new bills'}${calcDone ? ` · saved ${calcDone} calculation${calcDone === 1 ? '' : 's'}` : ''}</span>
        ${calcErr ? `<span class="fc-badge fc-badge--warn">Calculations not saved: ${esc(calcErr)}</span>` : ''}
@@ -434,7 +475,7 @@ function downloadTemplate(){
   const gap = [[], []];
   const b2start = b1.length + gap.length + 1;
   const b2 = block(title(1, adjLast, adjPm, adjPy), [
-    { name: 'Mr. Example1', cc: 'FTH1SE2', type: 'V', g: 300, t: 0, w: 0, p: 0, adj: 0, remark: 'OPTIONAL second block: a correction for an earlier month (delete the whole block if not needed)' },
+    { name: 'Mr. Example1', cc: 'FTH1SE2', type: 'V', g: 300, t: 0, w: 0, p: 0, adj: 0, remark: 'OPTIONAL second block: back-pay for an earlier month, paid together with the first block (delete the whole block if not needed)' },
   ], b2start);
   const ws1 = XLSX.utils.aoa_to_sheet([...b1, ...gap, ...b2]);
   ws1['!cols'] = [{ wch: 2 }, { wch: 2 }, { wch: 6 }, { wch: 24 }, { wch: 14 }, { wch: 7 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 15 },
@@ -460,7 +501,7 @@ function downloadTemplate(){
     ['3.', 'Cost Center = the code from the cost center list (e.g. FTH1SA2). Type = S or V. Amounts are in THB; leave empty or 0 when there is none. Columns L-S (Car rental, F&D, Taxi, Hotel fee, Misc., Vat, adjustment, WT) are optional; every amount is added to the Total and may be negative.'],
     ['4.', 'Subtotal and Total are formulas — you can overwrite them, the system recalculates from all the amount columns.'],
     ['5.', 'Keep the sheet names ("Summarized", and optionally "Calculation") and keep the header rows and the "Total" row of each block. The "Calculation" sheet holds km, litres, the actual fuel bill and the tax columns; its title line gives the month. When it is in the file the importer also saves those details and checks that Gasoline equals the calculated claim.'],
-    ['6.', 'A second block (own title line, header row, rows and a Total row) can hold corrections for an earlier month. Delete it if you do not need it.'],
+    ['6.', 'Back-pay: a second block (own title line, header row, rows and a Total row) holds bills of an earlier month that are paid together with the month of the first block. Its km / litres can be in a sheet "Calculation2" with that month in the title. Delete the block if you do not need it.'],
     ['7.', 'Delete the three EXAMPLE rows (names Example1-3) before importing. Then in MyFTH: Import bills -> choose this file -> review -> Import.'],
     [],
     ['Tip', 'Rows already imported for the same employee and month are skipped, so importing the same file twice is safe. "Undo this import" removes a batch that was just imported (only bills still Pending).'],

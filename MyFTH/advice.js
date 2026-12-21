@@ -2,7 +2,8 @@
    Payment Advice (fuel claim) — preview + print, same layout as the "pmt" sheet of the monthly Gasoline workbook
    - an employee prints their own bill (button on each row of "My fuel bills")
    - a fuel admin opens "Payment advice": pick a billing month, tick people, print selected / the whole month
-   - document no.  PC-<year>/ G<month of the document date>-<No. of the bill in that billing month>   e.g. PC-2026/ G4-1
+   - document no.  see advDocNo below
+   - back-pay (026_back_pay.sql): a bill of an earlier month paid in a later payment round; everything about paying it (date, status, list, number) follows the round
    - A4: two identical copies per sheet (top / bottom, cut line between) or one copy; text fields can be edited before printing
    Needs 016_payment_advice.sql (fuel_advice_rows / fuel_advice_months).
    Uses globals from index.html: sb, $, esc, money, dmy, toast, show
@@ -59,16 +60,23 @@ const advPayIso = bm => {
   return `${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, '0')}-25`;
 };
 const advBkkToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);       // today's date in Thailand (yyyy-mm-dd)
+// payment round of a bill: normally its billing month; a back-pay bill (026_back_pay.sql) has its own, later round in pay_month
+const advRound = b => b.pay_month || b.billing_month || '';
+const advIsBack = b => !!b.pay_month && b.pay_month !== b.billing_month;
+// PC-<year>/ G<month>-<No.>: year and month of the payment date (the 25th)   e.g. March 2026 bills are paid 25/04/2026 -> PC-2026/ G4-5; a back-pay bill paid in that round takes the person's No. + /2   e.g. PC-2026/ G4-4/2
+// the rounds 2026-07 to 2026-11 were already issued / approved with G = billing month (November bills = G11): they keep those numbers (same rule in send-advice/advice_html.ts)
+const advOldNo = round => round >= '2026-07' && round <= '2026-11';
+const advDocNo = b => { const rnd = advRound(b), m = /^(\d{4})-(\d{2})-/.exec(advOldNo(rnd) ? rnd + '-' : advPayIso(rnd) || ''); return m && b.seq ? `PC-${m[1]}/ G${+m[2]}-${b.doc_seq || b.seq}` : ''; };
 // payment status shown to everyone: Pending -> from the 24th "Approved, awaiting payment" (default) -> from the 25th "Paid"
 function advPayState(b){
-  const pay = advPayIso(b.billing_month), t = advBkkToday();
+  const pay = advPayIso(advRound(b)), t = advBkkToday();
   if (pay && t >= pay) return 'paid';
   if (b.pay_status === 'paid') return 'awaiting';
-  const open = advOpenIso(b.billing_month);
+  const open = advOpenIso(advRound(b));
   return open && t >= open ? 'awaiting' : 'pending';
 }
 function advStateBadge(b){
-  const s = advPayState(b), pay = advPayIso(b.billing_month), d = pay ? ' · ' + advDmy(pay) : '';
+  const s = advPayState(b), pay = advPayIso(advRound(b)), d = pay ? ' · ' + advDmy(pay) : '';
   return s === 'paid' ? `<span class="fc-badge fc-badge--ok">Paid${d}</span>`
        : s === 'awaiting' ? `<span class="fc-badge fc-badge--ok">Approved, awaiting payment${d}</span>`
        : '<span class="fc-badge fc-badge--warn">Pending</span>';
@@ -192,9 +200,8 @@ function advRender(){
   const mode = $('advCopies').value;                     // 'calc' = advice + the calculation underneath (when the bill has one) · '1' = the advice only
   const prep = $('advPrep').value;
   $('advPages').innerHTML = ADV.rows.map((r, i) => {
-    const iso = advPayIso(r.billing_month) || advToday(), [dy, dm] = iso.split('-');          // document date = payment day, always the 25th
-    const bm = /^(\d{4})-(\d{2})$/.exec(r.billing_month || '');           // PC-<year>/ G<billing month>-<No.>  e.g. September 2026 -> PC-2026/ G9-5
-    const one = advCopy(r, { docNo: bm ? `PC-${bm[1]}/ G${+bm[2]}-${r.seq}` : `PC-${dy}/ G${+dm}-${r.seq}`, dateTxt: advDateTxt(iso), prep, appr: ADV.sig ? ADV.sig.get(r.id) : null });
+    const iso = advPayIso(advRound(r)) || advToday(), [dy, dm] = iso.split('-');          // document date = payment day, always the 25th
+    const one = advCopy(r, { docNo: advDocNo(r) || `PC-${dy}/ G${+dm}-${r.seq}`, dateTxt: advDateTxt(iso), prep, appr: ADV.sig ? ADV.sig.get(r.id) : null });
     const c = CALCS.get(r.id), withCalc = mode === 'calc' && !!c;
     // one A4 sheet per bill: the payment advice, and under it the calculation when the bill has one (never a second copy of the advice)
     return `<div class="adv-sheet one" data-i="${i}"><img class="adv-wm" src="fanuc-logo.png" alt="">${one}${withCalc ? '<div class="adv-cut"></div>' + advCalcBlock(c, r) : ''}</div>`;
@@ -287,7 +294,7 @@ async function advMailMe(id){
 /* ---------- which months employees may print / email: automatic (025_advice_autorelease.sql enforces the same rule in the database) ---------- */
 // a month opens by itself on the 24th of its payment month (one day before the 25th payment day) and stays open, so past months can always be opened
 const advAutoOpen = m => { const o = advOpenIso(m); return !!o && advBkkToday() >= o; };
-const advReleased = m => IS_FUEL_ADMIN || advAutoOpen(m);      // may this person print / email the bill of month m?
+const advReleased = m => IS_FUEL_ADMIN || advAutoOpen(m);      // may this person print / email the bills of payment round m?
 
 function advRelPaint(){
   const m = $('advMonth').value, box = $('advRel');
@@ -316,7 +323,7 @@ async function advLoadList(){
   advRelPaint();
   ADV.list = m ? (await advFetch({ p_month: m, p_ids: null })) || [] : [];
   ADV.paid = new Map();
-  if (m) { const pr = await sb.from('fuel_bills').select('id,paid_at').eq('billing_month', m).limit(5000); (pr.data || []).forEach(x => ADV.paid.set(x.id, x.paid_at)); }
+  if (ADV.list.length) { const pr = await sb.from('fuel_bills').select('id,paid_at').in('id', ADV.list.map(r => r.id)).limit(5000); (pr.data || []).forEach(x => ADV.paid.set(x.id, x.paid_at)); }
   await Promise.all([loadCalcs(ADV.list.map(r => r.id)), advLoadApprovals()]);
   advFillDept();
   advRenderList();
@@ -354,8 +361,8 @@ function advRenderList(){
   ADV.shown = shown;                                            // used by Export Excel
   $('advBody').innerHTML = shown.length ? shown.map(r => `<tr>
       <td class="stk1"><input type="checkbox" class="advTick" data-id="${r.id}" aria-label="Select ${esc(r.fname)} ${esc(r.lname)}"></td>
-      <td class="stk2">${r.seq}</td>
-      <td class="stk3"><strong>${esc(r.fname)} ${esc(r.lname)}</strong><div class="fc-mut" style="font-size:calc(12px * var(--ts,1))">${esc(r.employee_no || '')}</div></td>
+      <td class="stk2">${esc(r.doc_seq || r.seq)}</td>
+      <td class="stk3"><strong>${esc(r.fname)} ${esc(r.lname)}</strong><div class="fc-mut" style="font-size:calc(12px * var(--ts,1))">${esc(r.employee_no || '')}</div>${advIsBack(r) ? `<span class="fc-badge fc-badge--info">Back-pay ${esc(r.billing_month)}</span>` : ''}</td>
       <td>${esc(r.department || '—')}</td><td>${esc(r.car_no || '—')}</td>
       <td class="num">${num(r.gasoline)}</td><td class="num">${num(r.tollgate)}</td><td class="num">${num(r.car_wash)}</td>
       <td class="num">${num(r.parking_fee)}</td><td class="num" title="${esc(fuelExtraTip(r))}">${num(fuelExtraSum(r))}</td><td class="num">${num(r.adjustment)}</td>

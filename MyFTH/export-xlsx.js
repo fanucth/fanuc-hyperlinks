@@ -40,9 +40,10 @@ function xlBillCols(withPerson, advice = false){
     { h: 'Name', v: it => `${it.n.fname || ''} ${it.n.lname || ''}`.trim(), w: 26 },
     { h: 'Department', v: it => it.n.department || '', w: 22 });
   cols.push({ h: 'Billing month', v: it => it.b.billing_month || '', w: 14 });
-  if (withPerson) cols.push({ h: 'Document no.', v: it => (it.n.seq && /^(\d{4})-(\d{2})$/.test(it.b.billing_month || '')) ? `PC-${it.b.billing_month.slice(0, 4)}/ G${+it.b.billing_month.slice(5)}-${it.n.seq}` : '', w: 16 });
+  cols.push({ h: 'Payment round', v: it => advRound(it.b), w: 14 });                                                   // differs from the billing month only for a back-pay bill
+  if (withPerson) cols.push({ h: 'Document no.', v: it => advDocNo(it.n), w: 16 });
   cols.push(
-    advice ? { h: 'Payment date', v: it => xlDate(advPayIso(it.b.billing_month)), w: 14 } : { h: 'Bill date', v: it => xlDate(it.b.bill_date), w: 12 },
+    advice ? { h: 'Payment date', v: it => xlDate(advPayIso(advRound(it.b))), w: 14 } : { h: 'Bill date', v: it => xlDate(it.b.bill_date), w: 12 },
     num('Gasoline', 'gasoline'), num('Tollgate', 'tollgate'), num('Car wash', 'car_wash'), num('Parking', 'parking_fee'),
     num('Car rental', 'car_rental'), num('F&D', 'fnd'), num('Taxi', 'taxi'), num('Hotel fee', 'hotel_fee'), num('Misc.', 'misc'),
     num('VAT', 'vat'), num('WT', 'wt'), num('Adjustment', 'adjustment'), num('Total', 'total'),

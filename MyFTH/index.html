@@ -418,7 +418,7 @@
   @media print{ .fc-appbar .bar-actions{display:none;} }
   .app-ver{padding:0 var(--fc-s4) var(--fc-s4);text-align:center;font-size:calc(12px * var(--ts,1));color:var(--fc-text-dim);}
 </style>
-<script src="i18n-th.js?v=202612211600"></script>
+<script src="i18n-th.js?v=202612211815"></script>
 <script src="i18n.js?v=202610161500"></script>
 </head>
 <body class="fc">
@@ -745,9 +745,9 @@
         <button class="back-btn push" id="btnAdvBack"><svg class="ico"><use href="#i-back"/></svg><span>Back to profile</span></button>
       </div>
       <div class="panel__body">
-        <p class="fc-note" style="margin-top:0">Choose a billing month, tick the people and print. Each document is one A4 sheet (the advice, with its calculation underneath when there is one). The number is <b>PC-year/ G&lt;billing month&gt;-&lt;No.&gt;</b> (a September bill gives G9). When a bill is approved and waiting for payment, tick the people and press <b>Mark as approved, awaiting payment</b>.</p>
+        <p class="fc-note" style="margin-top:0">Choose a payment round, tick the people and print. Each document is one A4 sheet (the advice, with its calculation underneath when there is one). The number is <b>PC-year/ G&lt;month of the payment date&gt;-&lt;No.&gt;</b> (March bills are paid on 25 April, so G4; a back-pay bill ends in /2; the rounds 2026-07 to 2026-11 keep their old numbers). When a bill is approved and waiting for payment, tick the people and press <b>Mark as approved, awaiting payment</b>.</p>
         <div class="filters">
-          <label class="fc-field"><span class="fc-field__label">Billing month</span><select id="advMonth" class="fc-input"></select></label>
+          <label class="fc-field"><span class="fc-field__label">Payment round</span><select id="advMonth" class="fc-input"></select></label>
           <label class="fc-field" style="flex:0 1 230px;min-width:150px"><span class="fc-field__label">Search</span>
             <input type="search" id="advSearch" class="fc-input" placeholder="Name, employee ID, department, car plate" autocomplete="off"></label>
           <label class="fc-field"><span class="fc-field__label">Department</span><select id="advDept" class="fc-input"><option value="">All departments</option></select></label>
@@ -788,8 +788,8 @@
           <span class="step"><b>2</b> Review the matched rows</span>
           <span class="step"><b>3</b> Import</span>
         </div>
-        <p class="fc-note" style="margin-top:0">The “Summarized” sheet is read automatically. Several billing months in one file are supported;
-          each block is detected from its heading. Employees see their bills as soon as you import.</p>
+        <p class="fc-note" style="margin-top:0">The “Summarized” sheet is read automatically. The month of the first block is the payment round;
+          a block of an earlier month below it is imported as back-pay, paid in that round. Employees see their bills as soon as you import.</p>
         <div class="filters" style="margin:var(--fc-s4) 0">
           <label class="fc-field"><span class="fc-field__label">Excel file (.xlsx)</span>
             <input type="file" id="impFile" class="fc-input" accept=".xlsx,.xlsm"></label>
@@ -1151,17 +1151,17 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="fuel-import.js?v=202610181000"></script>
+<script src="fuel-import.js?v=202612211705"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="users-admin.js?v=202611251430"></script>
 <script src="homemap.js?v=202610161600"></script>
 <script src="fuel-calc.js?v=202610181700"></script>
-<script src="claims.js?v=202611271000"></script>
-<script src="advice.js?v=202611251100"></script>
+<script src="claims.js?v=202612211700"></script>
+<script src="advice.js?v=202612211815"></script>
 <script src="photo.js?v=202610141420"></script>
-<script src="export-xlsx.js?v=202612211600"></script>
+<script src="export-xlsx.js?v=202612211700"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="pw-reset.js?v=202611261100"></script>
 <script>
@@ -1690,7 +1690,7 @@ function renderFuel(){
     <td class="num" data-l="Other">${num(sum(fuelExtraSum))}</td><td class="num" data-l="Adjustment">${num(sum(b => b.adjustment))}</td>
     <td class="num total" data-l="Total to receive">${money(total)}</td><td colspan="5"></td></tr>`;
   $('fuelBody').innerHTML = list.map(b => `<tr>
-    <td data-l="Billing month"><strong>${esc(b.billing_month || '—')}</strong></td><td data-l="Bill date">${dmy(b.bill_date)}</td>
+    <td data-l="Billing month"><strong>${esc(b.billing_month || '—')}</strong>${advIsBack(b) ? `<div><span class="fc-badge fc-badge--info">Back-pay · payment round ${esc(b.pay_month)}</span></div>` : ''}</td><td data-l="Bill date">${dmy(b.bill_date)}</td>
     <td data-l="Status">${advStateBadge(b)}</td>
     <td class="num" data-l="Gasoline">${num(b.gasoline)}</td><td class="num" data-l="Tollgate">${num(b.tollgate)}</td>
     <td class="num" data-l="Car wash">${num(b.car_wash)}</td><td class="num" data-l="Parking">${num(b.parking_fee)}</td>
@@ -1700,7 +1700,7 @@ function renderFuel(){
     <td data-l="Car plate">${esc(b.car_no || '—')}</td><td data-l="Cost center">${esc(b.cost_center || '—')}</td>
     <td data-l="Type">${esc(b.bill_type || '—')}</td>
     <td class="remark hide-empty" data-l="Remark">${esc(b.remark || '')}</td>
-    <td data-l="Document">${CALCS.has(b.id) ? `<button type="button" class="bar-btn" data-calc="${b.id}" title="How the gasoline amount was calculated"><svg class="ico"><use href="#i-receipt"/></svg><span class="lbl">Details</span></button>` : ''}${advReleased(b.billing_month) ? `<button type="button" class="bar-btn" data-adv="${b.id}" title="Print payment advice"><svg class="ico"><use href="#i-print"/></svg><span class="lbl">Print</span></button><button type="button" class="bar-btn" data-mail="${b.id}" title="Email this payment advice to my own email"><svg class="ico"><use href="#i-mail"/></svg><span class="lbl">Email me</span></button>` : '<span class="fc-mut" title="The fuel team has not opened this month yet">Payment advice: not ready yet</span>'}</td></tr>`).join('');
+    <td data-l="Document">${CALCS.has(b.id) ? `<button type="button" class="bar-btn" data-calc="${b.id}" title="How the gasoline amount was calculated"><svg class="ico"><use href="#i-receipt"/></svg><span class="lbl">Details</span></button>` : ''}${advReleased(advRound(b)) ? `<button type="button" class="bar-btn" data-adv="${b.id}" title="Print payment advice"><svg class="ico"><use href="#i-print"/></svg><span class="lbl">Print</span></button><button type="button" class="bar-btn" data-mail="${b.id}" title="Email this payment advice to my own email"><svg class="ico"><use href="#i-mail"/></svg><span class="lbl">Email me</span></button>` : '<span class="fc-mut" title="The fuel team has not opened this month yet">Payment advice: not ready yet</span>'}</td></tr>`).join('');
 }
 
 try { setTheme(localStorage.getItem('fthTheme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')); } catch { setTheme('light'); }
