@@ -184,6 +184,7 @@ window.I18N_TH = {
   'All months': 'ทุกเดือน',
   'Billing month': 'เดือนที่เรียกเก็บ',
   'Bill date': 'วันที่ของบิล',
+  'Payment date': 'วันที่จ่ายเงิน',
   'Total': 'รวม',
   'Status': 'สถานะ',
   'Gasoline': 'ค่าน้ำมัน',

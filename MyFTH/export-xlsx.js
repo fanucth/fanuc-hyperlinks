@@ -28,7 +28,8 @@ function xlSave(file, sheet, cols, rows){
 
 /* ---------- bills (own list, Payment advice list, Monthly claim list) ----------
    item = { b: bill-like row, n: person (name, employee_no, department) or null, c: calculation row or null, paidAt: date or null } */
-function xlBillCols(withPerson){
+// payDate = true: show the payment date (the date printed on the payment advice, always the 25th) instead of the bill date
+function xlBillCols(withPerson, payDate = false){
   const N = k => it => Number(it.b[k] || 0);
   const num = (h, k) => ({ h, v: N(k), n: true });
   const cols = [];
@@ -39,7 +40,7 @@ function xlBillCols(withPerson){
   cols.push({ h: 'Billing month', v: it => it.b.billing_month || '', w: 14 });
   if (withPerson) cols.push({ h: 'Document no.', v: it => (it.n.seq && /^(\d{4})-(\d{2})$/.test(it.b.billing_month || '')) ? `PC-${it.b.billing_month.slice(0, 4)}/ G${+it.b.billing_month.slice(5)}-${it.n.seq}` : '', w: 16 });
   cols.push(
-    { h: 'Bill date', v: it => xlDate(it.b.bill_date), w: 12 },
+    payDate ? { h: 'Payment date', v: it => xlDate(advPayIso(it.b.billing_month)), w: 14 } : { h: 'Bill date', v: it => xlDate(it.b.bill_date), w: 12 },
     num('Gasoline', 'gasoline'), num('Tollgate', 'tollgate'), num('Car wash', 'car_wash'), num('Parking', 'parking_fee'),
     num('Car rental', 'car_rental'), num('F&D', 'fnd'), num('Taxi', 'taxi'), num('Hotel fee', 'hotel_fee'), num('Misc.', 'misc'),
     num('VAT', 'vat'), num('WT', 'wt'), num('Adjustment', 'adjustment'), num('Total', 'total'),
@@ -66,7 +67,7 @@ function exportMyBills(){
 // Payment advice: the bills of the chosen month after the filters (ADV.shown is set by advRenderList)
 function exportAdviceList(){
   const items = (ADV.shown || []).map(r => ({ b: r, n: r, c: CALCS.get(r.id) || null, paidAt: ADV.paid ? ADV.paid.get(r.id) : null }));
-  xlSave(`MyFTH_payment_advice_${$('advMonth').value || 'all'}.xlsx`, 'Payment advice', xlBillCols(true), items);
+  xlSave(`MyFTH_payment_advice_${$('advMonth').value || 'all'}.xlsx`, 'Payment advice', xlBillCols(true, true), items);
 }
 // Monthly claim: the bills of the chosen month after the search box (CL.shown is set by clRender)
 function exportClaimList(){
