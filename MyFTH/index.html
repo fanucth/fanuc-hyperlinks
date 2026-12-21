@@ -416,8 +416,9 @@
     .tbl.cards tbody tr:hover td{background:transparent;}
   }
   @media print{ .fc-appbar .bar-actions{display:none;} }
+  .app-ver{padding:0 var(--fc-s4) var(--fc-s4);text-align:center;font-size:calc(12px * var(--ts,1));color:var(--fc-text-dim);}
 </style>
-<script src="i18n-th.js?v=202612211000"></script>
+<script src="i18n-th.js?v=202612211502"></script>
 <script src="i18n.js?v=202610161500"></script>
 </head>
 <body class="fc">
@@ -814,6 +815,8 @@
     </div>
   </section>
 </main>
+<!-- version line: data-v = last change of this page (yyyymmddhhmm); the newest of data-v and the ?v= of our own scripts / css is shown -->
+<footer class="app-ver fc-no-print" id="appVer" data-v="202612211502"></footer>
 
 <!-- Pin my home location -->
 <div class="fc-modal hidden" id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
@@ -1158,7 +1161,7 @@
 <script src="claims.js?v=202611271000"></script>
 <script src="advice.js?v=202611251100"></script>
 <script src="photo.js?v=202610141420"></script>
-<script src="export-xlsx.js?v=202612211000"></script>
+<script src="export-xlsx.js?v=202612211502"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="pw-reset.js?v=202611261100"></script>
 <script>
@@ -1177,6 +1180,13 @@ const photoUrl = p => `${SUPABASE_CONFIG.url}/storage/v1/object/public/engineer-
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => Number(n || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const dmy = d => { if (!d) return '-'; const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${y}`; };
+
+// version at the bottom of every page, e.g. "Version 21/12/2026 10:00": follows the ?v= numbers by itself, so it cannot be forgotten
+(() => {
+  const vs = [...document.querySelectorAll('script[src*="?v="],link[href*="?v="]')].map(e => (/\?v=(\d{12})$/.exec(e.getAttribute('src') || e.getAttribute('href')) || [])[1]);
+  const v = vs.concat($('appVer').dataset.v).filter(Boolean).sort().pop();
+  $('appVer').textContent = `Version ${v.slice(6, 8)}/${v.slice(4, 6)}/${v.slice(0, 4)} ${v.slice(8, 10)}:${v.slice(10)}`;
+})();
 
 let toastTimer;
 let IS_FUEL_ADMIN = false, IS_PLATFORM_ADMIN = false, CAN_SEE_FUEL = false, IS_APPROVER = false;

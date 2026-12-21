@@ -28,10 +28,12 @@ function xlSave(file, sheet, cols, rows){
 
 /* ---------- bills (own list, Payment advice list, Monthly claim list) ----------
    item = { b: bill-like row, n: person (name, employee_no, department) or null, c: calculation row or null, paidAt: date or null } */
-// payDate = true: show the payment date (the date printed on the payment advice, always the 25th) instead of the bill date
-function xlBillCols(withPerson, payDate = false){
+// advice = true (Payment advice page, fuel admins only): the payment date printed on the advice (always the 25th) instead of the bill date,
+// plus the figures of the printed calculation table (averages, claim, tax). The tax columns must never go into the employees' own export.
+function xlBillCols(withPerson, advice = false){
   const N = k => it => Number(it.b[k] || 0);
   const num = (h, k) => ({ h, v: N(k), n: true });
+  const calc = (h, k, z) => ({ h, v: it => it.c && it.c[k] != null ? Number(it.c[k]) : '', n: true, z });          // no calculation / no value -> empty cell, not 0
   const cols = [];
   if (withPerson) cols.push(
     { h: 'Employee ID', v: it => it.n.employee_no || '', w: 12 },
@@ -40,7 +42,7 @@ function xlBillCols(withPerson, payDate = false){
   cols.push({ h: 'Billing month', v: it => it.b.billing_month || '', w: 14 });
   if (withPerson) cols.push({ h: 'Document no.', v: it => (it.n.seq && /^(\d{4})-(\d{2})$/.test(it.b.billing_month || '')) ? `PC-${it.b.billing_month.slice(0, 4)}/ G${+it.b.billing_month.slice(5)}-${it.n.seq}` : '', w: 16 });
   cols.push(
-    payDate ? { h: 'Payment date', v: it => xlDate(advPayIso(it.b.billing_month)), w: 14 } : { h: 'Bill date', v: it => xlDate(it.b.bill_date), w: 12 },
+    advice ? { h: 'Payment date', v: it => xlDate(advPayIso(it.b.billing_month)), w: 14 } : { h: 'Bill date', v: it => xlDate(it.b.bill_date), w: 12 },
     num('Gasoline', 'gasoline'), num('Tollgate', 'tollgate'), num('Car wash', 'car_wash'), num('Parking', 'parking_fee'),
     num('Car rental', 'car_rental'), num('F&D', 'fnd'), num('Taxi', 'taxi'), num('Hotel fee', 'hotel_fee'), num('Misc.', 'misc'),
     num('VAT', 'vat'), num('WT', 'wt'), num('Adjustment', 'adjustment'), num('Total', 'total'),
@@ -53,7 +55,12 @@ function xlBillCols(withPerson, payDate = false){
     { h: 'Private km', v: it => it.c ? Number(it.c.private_km || 0) : '', n: true },
     { h: 'Litres', v: it => it.c ? Number(it.c.litres || 0) : '', n: true },
     { h: 'Actual fuel bill', v: it => it.c ? Number(it.c.fuel_amount || 0) : '', n: true },
-    { h: 'Private use (not claimed)', v: it => it.c ? Number(it.c.private_amount || 0) : '', n: true },
+    { h: 'Private use (not claimed)', v: it => it.c ? Number(it.c.private_amount || 0) : '', n: true });
+  if (advice) cols.push(
+    calc('Average cost / litre (THB)', 'price_per_litre'), calc('Average km / litre', 'km_per_litre'), calc('Average cost / km (THB)', 'cost_per_km', '#,##0.0000'),
+    calc('Claim km', 'claim_km'), calc('Claim amount (THB)', 'claim_amount'),
+    calc('Tax: km', 'tax_km'), calc('Tax: gasoline (THB)', 'tax_km_amount'), calc('Tax: tollgate (THB)', 'tax_toll'), calc('Tax: total (THB)', 'tax_total'));
+  cols.push(
     { h: 'Remark', v: it => it.b.remark || '', w: 30 });
   return cols;
 }
