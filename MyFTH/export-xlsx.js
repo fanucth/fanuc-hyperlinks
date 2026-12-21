@@ -59,7 +59,7 @@ function xlBillCols(withPerson, advice = false){
   if (advice) cols.push(
     calc('Average cost / litre (THB)', 'price_per_litre'), calc('Average km / litre', 'km_per_litre'), calc('Average cost / km (THB)', 'cost_per_km', '#,##0.0000'),
     calc('Claim km', 'claim_km'), calc('Claim amount (THB)', 'claim_amount'),
-    calc('Tax: km', 'tax_km'), calc('Tax: gasoline (THB)', 'tax_km_amount'), calc('Tax: tollgate (THB)', 'tax_toll'), calc('Tax: total (THB)', 'tax_total'));
+    calc('Distance (km)', 'tax_km'), calc('Gasoline (THB)', 'tax_km_amount'), calc('Tollgate (THB)', 'tax_toll'), calc('Total (THB)', 'tax_total'));
   cols.push(
     { h: 'Remark', v: it => it.b.remark || '', w: 30 });
   return cols;
