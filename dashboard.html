@@ -12,6 +12,7 @@
      UI: FANUC Web UI Kit (fanuc-ui.css) — ต้องอัป fanuc-ui.css ขึ้น repo คู่กัน
 
      CHANGELOG:
+       2026.12.25b - หน้า "จัดการสิทธิ์": เพิ่มคอลัมน์เบอร์ติดต่อ
        2026.12.25a - หน้า "จัดการสิทธิ์": เพิ่มผู้บริหารพร้อมสร้างบัญชี + ใส่รหัสผ่านได้เอง, แก้ชื่อ/แผนก/ตำแหน่ง/เบอร์/รหัสผ่านของผู้บริหารและวิศวกร;
                      หน้า "จัดการวิศวกร": ตั้งรหัสผ่านใหม่ได้ (เฉพาะผู้ดูแลสิทธิ์); คะแนนลูกค้าล็อกแก้ไม่ได้ที่ฐานข้อมูล
                      [ต้องรัน migrate_manager_profiles.sql + deploy manage-account]
@@ -576,7 +577,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 /* ---------- CONFIG ---------- */
-const APP_VERSION = "2026.12.25a";
+const APP_VERSION = "2026.12.25b";
 const SUPABASE_CONFIG = {
   url: "https://soupmzzqsrwfnqmxevlg.supabase.co",
   anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvdXBtenpxc3J3Zm5xbXhldmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0MTg1NTgsImV4cCI6MjEwMzk5NDU1OH0.4WRRr_5qN4CLx6Ip85kzStKkZmTtxAUDr2K4YjWCNs0"
@@ -2203,7 +2204,7 @@ function renderManageRoles(){
   const roleName = { eng: t('mrEngOnly'), both: t('mrBoth'), exec: t('mrExecOnly') };
   box.innerHTML = note + `<table class="fc-table fc-table--zebra fc-table--grid fc-table--hover">
     <thead><tr>
-      <th>${t('mrColName')}</th><th>${t('email')}</th><th>${t('colDept')}</th><th>${t('mgTitle')}</th>
+      <th>${t('mrColName')}</th><th>${t('email')}</th><th>${t('colDept')}</th><th>${t('mgTitle')}</th><th>${t('mgTel')}</th>
       <th class="fc-c">${t('mrColRole')}</th><th class="fc-c">${t('colStatus')}</th>${mrCanEdit ? `<th class="fc-c">${t('colEdit')}</th>` : ''}
     </tr></thead>
     <tbody>${list.map(r => `
@@ -2212,6 +2213,7 @@ function renderManageRoles(){
         <td style="font-size:12.5px;color:var(--fc-text-dim)">${esc(r.email)}</td>
         <td>${esc(r.dept)}</td>
         <td>${esc(r.title)}</td>
+        <td style="white-space:nowrap">${esc(r.tel)}</td>
         <td class="fc-c"><span class="fc-badge ${badge[r.role]}">${roleName[r.role]}</span></td>
         <td class="fc-c">${r.noEngRow
           ? `<span class="fc-mut" style="font-size:12px">${t('mrNoEngRow')}</span>`
