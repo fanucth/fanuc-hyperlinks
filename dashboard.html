@@ -12,6 +12,8 @@
      UI: FANUC Web UI Kit (fanuc-ui.css) — ต้องอัป fanuc-ui.css ขึ้น repo คู่กัน
 
      CHANGELOG:
+       2026.12.25c - เปลี่ยนชื่อหน้า: "จัดการข้อมูลส่วนตัว" (ทุกคนทั้งวิศวกรและผู้บริหาร) / "จัดการการเข้าถึง" (สิทธิ์ + รหัสผ่าน);
+                     ผู้บริหารมีสถานะทำงานอยู่/ลาออก; ค้นหาด้วยเบอร์โทร + กรองแผนก/ตำแหน่ง  [ต้องรัน migrate_manager_status.sql]
        2026.12.25b - หน้า "จัดการสิทธิ์": เพิ่มคอลัมน์เบอร์ติดต่อ
        2026.12.25a - หน้า "จัดการสิทธิ์": เพิ่มผู้บริหารพร้อมสร้างบัญชี + ใส่รหัสผ่านได้เอง, แก้ชื่อ/แผนก/ตำแหน่ง/เบอร์/รหัสผ่านของผู้บริหารและวิศวกร;
                      หน้า "จัดการวิศวกร": ตั้งรหัสผ่านใหม่ได้ (เฉพาะผู้ดูแลสิทธิ์); คะแนนลูกค้าล็อกแก้ไม่ได้ที่ฐานข้อมูล
@@ -248,9 +250,9 @@
       <span>📍 <span data-i18n="geoToggle">เก็บพิกัด</span></span>
     </label>
     <button id="btnTheme" class="fc-btn fc-btn--ghost fc-btn--icon" title="Theme" aria-label="Toggle theme">🌙</button>
-    <button id="btnManageEng" class="fc-btn fc-btn--ghost fc-btn--sm fc-hidden" title="Engineers"><span class="ic">👷</span> <span class="lbl" data-i18n="manageEng">จัดการวิศวกร</span></button>
+    <button id="btnManageEng" class="fc-btn fc-btn--ghost fc-btn--sm fc-hidden" title="Personal info"><span class="ic">👤</span> <span class="lbl" data-i18n="manageEng">จัดการข้อมูลส่วนตัว</span></button>
     <button id="btnManageQ" class="fc-btn fc-btn--ghost fc-btn--sm fc-hidden" title="Questions"><span class="ic">📝</span> <span class="lbl" data-i18n="manageQ">จัดการคำถาม</span></button>
-    <button id="btnManageRoles" class="fc-btn fc-btn--ghost fc-btn--sm fc-hidden" title="Roles"><span class="ic">🛡️</span> <span class="lbl" data-i18n="manageRoles">จัดการสิทธิ์</span></button>
+    <button id="btnManageRoles" class="fc-btn fc-btn--ghost fc-btn--sm fc-hidden" title="Access"><span class="ic">🛡️</span> <span class="lbl" data-i18n="manageRoles">จัดการการเข้าถึง</span></button>
     <button id="btnChgPw" class="fc-btn fc-btn--ghost fc-btn--sm fc-hidden" title="Password"><span class="ic">🔑</span> <span class="lbl" data-i18n="changePw">เปลี่ยนรหัสผ่าน</span></button>
     <button id="btnLogout" class="fc-btn fc-btn--ghost fc-hidden" title="Logout"><span class="ic">🚪</span> <span class="lbl" data-i18n="logout">ออกจากระบบ</span></button>
   </div>
@@ -348,13 +350,18 @@
         <button class="fc-btn fc-btn--sm" id="btnBackToDash">← <span data-i18n="backToDash">กลับไปแดชบอร์ด</span></button>
         <label class="fc-field" style="flex:1;min-width:200px"><span class="fc-field__label" data-i18n="mgSearch">ค้นหาชื่อ</span>
           <input type="text" id="mgSearch" class="fc-input"></label>
+        <label class="fc-field" style="min-width:170px"><span class="fc-field__label" data-i18n="filterDept">แผนก</span>
+          <select id="mgFltDept" class="fc-select"></select></label>
+        <label class="fc-field" style="min-width:150px"><span class="fc-field__label" data-i18n="mgTitle">ตำแหน่ง</span>
+          <select id="mgFltTitle" class="fc-select"></select></label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;align-self:flex-end;padding-bottom:8px;cursor:pointer">
           <input type="checkbox" id="mgShowResigned"> <span data-i18n="mgShowResigned">แสดงคนที่ลาออกแล้วด้วย</span></label>
         <button class="fc-btn fc-btn--primary fc-btn--sm" id="btnAddEng" data-i18n="mgAddNew">+ เพิ่มวิศวกรใหม่</button>
+        <button class="fc-btn fc-btn--primary fc-btn--sm fc-hidden" id="btnAddExec2" data-i18n="mrAddExec">+ เพิ่มผู้บริหาร</button>
       </div>
     </div>
     <div class="fc-card">
-      <div class="fc-card__head"><h2 class="fc-card__title" data-i18n="manageEng">จัดการวิศวกร</h2></div>
+      <div class="fc-card__head"><h2 class="fc-card__title" data-i18n="manageEng">จัดการข้อมูลส่วนตัว</h2></div>
       <div id="mgBox" class="fc-table-wrap fc-table-wrap--tall"><table class="fc-table fc-table--zebra" id="mgTable"></table></div>
     </div>
   </section>
@@ -378,13 +385,17 @@
         <button class="fc-btn fc-btn--sm" id="btnBackToDash3">← <span data-i18n="backToDash">กลับไปแดชบอร์ด</span></button>
         <label class="fc-field" style="flex:1;min-width:200px"><span class="fc-field__label" data-i18n="mgSearch">ค้นหาชื่อ</span>
           <input type="text" id="mrSearch" class="fc-input"></label>
+        <label class="fc-field" style="min-width:170px"><span class="fc-field__label" data-i18n="filterDept">แผนก</span>
+          <select id="mrFltDept" class="fc-select"></select></label>
+        <label class="fc-field" style="min-width:150px"><span class="fc-field__label" data-i18n="mgTitle">ตำแหน่ง</span>
+          <select id="mrFltTitle" class="fc-select"></select></label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;align-self:flex-end;padding-bottom:8px;cursor:pointer">
           <input type="checkbox" id="mrShowResigned"> <span data-i18n="mgShowResigned">แสดงคนที่ลาออกแล้วด้วย</span></label>
         <button class="fc-btn fc-btn--primary fc-btn--sm fc-hidden" id="btnAddExec" data-i18n="mrAddExec">+ เพิ่มผู้บริหาร</button>
       </div>
     </div>
     <div class="fc-card">
-      <div class="fc-card__head"><h2 class="fc-card__title" data-i18n="manageRoles">จัดการสิทธิ์</h2></div>
+      <div class="fc-card__head"><h2 class="fc-card__title" data-i18n="manageRoles">จัดการการเข้าถึง</h2></div>
       <p class="fc-mut" data-i18n="mrHint">ดูว่าใครเป็นวิศวกร / ผู้บริหาร / ทั้งสองอย่าง — คนที่เป็นทั้งสองอย่างเข้าได้ทั้งแท็บ "วิศวกร" และ "ผู้บริหาร" ที่หน้า login</p>
       <div class="fc-seg" id="mrSeg" style="flex-wrap:wrap;margin:var(--fc-s2) 0 var(--fc-s3)">
         <button type="button" class="fc-seg__btn" data-role="all" aria-selected="true"></button>
@@ -469,6 +480,7 @@
     <h3 id="mrModalHead" data-i18n="mrEditHead">แก้ไขสิทธิ์</h3>
     <label class="fc-field"><span class="fc-field__label" data-i18n="email">อีเมล</span>
       <input type="email" id="mrEditEmail" class="fc-input" autocomplete="off" placeholder="name@fth.fanuc.com"></label>
+    <div id="mrPersonal">
     <div class="fc-row" style="gap:var(--fc-s2)">
       <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgFname">ชื่อ</span>
         <input type="text" id="mrEditFname" class="fc-input"></label>
@@ -482,6 +494,7 @@
         <input type="text" id="mrEditTitle" class="fc-input"></label>
       <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgTel">เบอร์ติดต่อ</span>
         <input type="text" id="mrEditTel" class="fc-input"></label>
+    </div>
     </div>
     <div>
       <label class="fc-field"><span class="fc-field__label" id="mrEditPwLabel" data-i18n="acPwNew">รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)</span>
@@ -525,7 +538,7 @@
         <input type="text" id="mgLname" class="fc-input"></label>
     </div>
     <label class="fc-field"><span class="fc-field__label" data-i18n="filterDept">แผนก</span>
-      <select id="mgDept" class="fc-select"></select></label>
+      <select id="mgDept" class="fc-select"></select><input type="text" id="mgDeptText" class="fc-input fc-hidden"></label>
     <div class="fc-row" style="gap:var(--fc-s2)">
       <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgTitle">ตำแหน่ง</span>
         <input type="text" id="mgTitle" class="fc-input"></label>
@@ -577,7 +590,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 /* ---------- CONFIG ---------- */
-const APP_VERSION = "2026.12.25b";
+const APP_VERSION = "2026.12.25c";
 const SUPABASE_CONFIG = {
   url: "https://soupmzzqsrwfnqmxevlg.supabase.co",
   anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvdXBtenpxc3J3Zm5xbXhldmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0MTg1NTgsImV4cCI6MjEwMzk5NDU1OH0.4WRRr_5qN4CLx6Ip85kzStKkZmTtxAUDr2K4YjWCNs0"
@@ -727,11 +740,11 @@ const I18N = {
   viewMonthDetail:{th:"ดูรายละเอียดผลงานเดือนนี้",en:"View this month's detail",ja:"今月の詳細を見る"},
   monthResponses:{th:"รายการที่ตอบในเดือนนี้",en:"Responses this period",ja:"この期間の回答一覧"},
   close:{th:"ปิด",en:"Close",ja:"閉じる"},
-  manageEng:{th:"จัดการวิศวกร",en:"Manage engineers",ja:"エンジニア管理"},
+  manageEng:{th:"จัดการข้อมูลส่วนตัว",en:"Manage personal info",ja:"個人情報管理"},
   backToDash:{th:"กลับไปแดชบอร์ด",en:"Back to dashboard",ja:"ダッシュボードに戻る"},
-  mgSearch:{th:"ค้นหาชื่อ",en:"Search name",ja:"名前検索"},
+  mgSearch:{th:"ค้นหาชื่อ / อีเมล / เบอร์โทร",en:"Search name / email / phone",ja:"氏名・メール・電話で検索"},
   mgShowResigned:{th:"แสดงคนที่ลาออกแล้วด้วย",en:"Show resigned too",ja:"退職者も表示"},
-  mgEditHead:{th:"แก้ไขข้อมูลวิศวกร",en:"Edit engineer",ja:"エンジニア情報の編集"},
+  mgEditHead:{th:"แก้ไขข้อมูลส่วนตัว",en:"Edit personal info",ja:"個人情報の編集"},
   mgFname:{th:"ชื่อ",en:"First name",ja:"名"},
   mgLname:{th:"นามสกุล",en:"Last name",ja:"姓"},
   mgTitle:{th:"ตำแหน่ง",en:"Position",ja:"役職"},
@@ -763,13 +776,13 @@ const I18N = {
   mgCreateFail:{th:"สร้างวิศวกรไม่สำเร็จ: {err}",en:"Failed to create engineer: {err}",ja:"エンジニアの作成に失敗しました: {err}"},
   manageQ:{th:"จัดการคำถาม",en:"Manage questions",ja:"質問管理"},
   mqHint:{th:"แก้คำถามที่ลูกค้าจะเห็นตอนตอบแบบสอบถาม — มีผลทันทีกับคนที่ตอบหลังจากบันทึก",en:"Edit the questions customers see on the survey — takes effect immediately for responses after saving",ja:"お客様に表示される質問を編集 — 保存後の回答から即時反映されます"},
-  manageRoles:{th:"จัดการสิทธิ์",en:"Manage roles",ja:"権限管理"},
+  manageRoles:{th:"จัดการการเข้าถึง",en:"Manage access",ja:"アクセス管理"},
   mrHint:{th:"ดูและแก้ว่าใครเป็นวิศวกร / ผู้บริหาร / ทั้งสองอย่าง — คนที่เป็นทั้งสองอย่างเข้าได้ทั้งแท็บ \"วิศวกร\" และ \"ผู้บริหาร\" ที่หน้า login",en:"View and change who is an engineer, a manager, or both — people who are both can use either the \"Engineer\" or \"Management\" tab on the login page",ja:"エンジニア／管理者／兼任を確認・変更できます。兼任の方はログイン画面で「エンジニア」「管理者」どちらのタブも使えます"},
-  mrNote:{th:"แก้ข้อมูลส่วนตัว รหัสผ่าน และสิทธิ์ผู้บริหารได้ที่นี่ (อีเมลที่ใช้ login และคะแนนจากลูกค้าแก้ไม่ได้) ส่วนแผนก รูป และสถานะลาออกของวิศวกรแก้ที่หน้า \"จัดการวิศวกร\" — การเปลี่ยนสิทธิ์และรหัสผ่านมีบันทึกประวัติ ผู้ที่ถูกถอนสิทธิ์จะเข้า Dashboard ไม่ได้ในการ login ครั้งถัดไป",en:"Change personal details, passwords and manager access here (login email and customer scores cannot be changed). An engineer's department, photo and resigned status are in \"Manage engineers\". Role and password changes are logged. Someone whose manager access is removed cannot open the dashboard from their next login.",ja:"ここで個人情報・パスワード・管理者権限を変更できます（ログイン用メールとお客様の評価点は変更不可）。エンジニアの部署・写真・退職状況は「エンジニア管理」で変更します。権限とパスワードの変更は記録されます。権限を外された方は次回ログインからダッシュボードに入れません。"},
+  mrNote:{th:"หน้านี้จัดการสิทธิ์ผู้บริหารและรหัสผ่าน ส่วนชื่อ แผนก ตำแหน่ง เบอร์ รูป และสถานะทำงานอยู่/ลาออก แก้ที่หน้า \"จัดการข้อมูลส่วนตัว\" — การเปลี่ยนสิทธิ์และรหัสผ่านมีบันทึกประวัติ ผู้ที่ถูกถอนสิทธิ์จะเข้า Dashboard ไม่ได้ในการ login ครั้งถัดไป",en:"Manage manager access and passwords here. Name, department, position, phone, photo and active/resigned status are in \"Manage personal info\". Role and password changes are logged. Someone whose manager access is removed cannot open the dashboard from their next login.",ja:"ここでは管理者権限とパスワードを管理します。氏名・部署・役職・電話・写真・在職状況は「個人情報管理」で変更します。権限とパスワードの変更は記録されます。権限を外された方は次回ログインからダッシュボードに入れません。"},
   mrNoRpc:{th:"ยังแก้สิทธิ์ไม่ได้ — ต้องรัน migrate_exec_roles.sql ใน Supabase ก่อน (ตอนนี้แสดงจากรายชื่อในโค้ด ดูอย่างเดียว)",en:"Editing is not available yet — run migrate_exec_roles.sql in Supabase first (showing the list from the code, view only).",ja:"まだ変更できません。先に Supabase で migrate_exec_roles.sql を実行してください（現在はコード内のリストを表示・閲覧のみ）。"},
   mrViewOnly:{th:"ดูอย่างเดียว — เฉพาะผู้ดูแลสิทธิ์ที่กำหนดไว้ (2 บัญชี) เท่านั้นที่แก้สิทธิ์ได้ (ถ้าเพิ่งอัปเดต ให้รัน migrate_exec_roles.sql อีกครั้งใน Supabase)",en:"View only — only the designated role admins (2 accounts) can change roles. (If you just updated, run migrate_exec_roles.sql again in Supabase.)",ja:"閲覧専用です。権限を変更できるのは指定された権限管理者（2アカウント）のみです。（更新直後は Supabase で migrate_exec_roles.sql を再実行してください）"},
   mrAddExec:{th:"+ เพิ่มผู้บริหาร",en:"+ Add manager",ja:"+ 管理者を追加"},
-  mrEditHead:{th:"แก้ไขข้อมูลและสิทธิ์",en:"Edit details and role",ja:"情報と権限の編集"},
+  mrEditHead:{th:"แก้ไขการเข้าถึง",en:"Edit access",ja:"アクセスの編集"},
   mrAddHead:{th:"เพิ่มผู้บริหาร",en:"Add manager",ja:"管理者を追加"},
   mrExecAccess:{th:"สิทธิ์ผู้บริหาร (เข้า Dashboard)",en:"Manager access (dashboard)",ja:"管理者権限（ダッシュボード）"},
   mrExecOn:{th:"เป็นผู้บริหาร",en:"Manager",ja:"管理者"},
@@ -798,7 +811,9 @@ const I18N = {
   mrExecOnly:{th:"ผู้บริหารอย่างเดียว",en:"Manager only",ja:"管理者のみ"},
   mrColName:{th:"ชื่อ",en:"Name",ja:"氏名"},
   mrColRole:{th:"สิทธิ์",en:"Role",ja:"権限"},
-  mrNoEngRow:{th:"ไม่มีในตาราง engineers",en:"Not in engineers table",ja:"engineers テーブルに未登録"},
+  mgSelfResign:{th:"เปลี่ยนสถานะตัวเองเป็นลาออกไม่ได้ (จะล็อกตัวเองออก)",en:"You cannot mark yourself as resigned (it would lock you out)",ja:"自分自身を退職済みにはできません"},
+  fltAll:{th:"— ทั้งหมด —",en:"— All —",ja:"— すべて —"},
+  fltNone:{th:"(ไม่ระบุ)",en:"(blank)",ja:"（未設定）"},
   mqSaved:{th:"บันทึกคำถามแล้ว",en:"Question saved",ja:"質問を保存しました"},
   mqFillAll:{th:"กรอกให้ครบทั้ง 3 ภาษา",en:"Please fill in all 3 languages",ja:"3言語すべて入力してください"},
 };
@@ -1099,7 +1114,9 @@ async function boot(){
     lang = e.target.value; localStorage.setItem('dashLang', lang);
     applyI18n();
     if (!$('viewDash').classList.contains('fc-hidden')) render();
+    if (MR_ROWS.length) { fillPeopleFilters('mg'); fillPeopleFilters('mr'); }
     if (!$('viewManageRoles').classList.contains('fc-hidden')) renderManageRoles();
+    if (!$('viewManageEng').classList.contains('fc-hidden')) renderManageEngList();
   };
   $('btnLogout').onclick = async () => {
     try { await sb.auth.signOut({ scope: 'local' }); } catch {}
@@ -1921,44 +1938,100 @@ let MG_LIST = [];
 let mgCanPw = false;
 let mgEditing = null;   // แถว engineers ที่กำลังแก้ (จาก MG_LIST)
 
-async function loadManageEngList(){
-  const box = $('mgBox');
-  skeleton(box);
-  const [{ data, error }, canPw] = await Promise.all([sb.from('engineers').select('*').order('fname'), fetchCanEditRoles()]);
-  mgCanPw = canPw;
-  if (error) { box.innerHTML = `<div class="fc-empty">${esc(error.message)}</div>`; return; }
-  MG_LIST = data || [];
-  ALL_ENGINEERS = MG_LIST.map(e => ({ id: e.id, fname: e.fname, lname: e.lname, department: e.department, active: e.active, email: e.email, photo_path: e.photo_path }));
+// โหลดทุกคนในระบบ (วิศวกร + ผู้บริหาร) ครั้งเดียว ใช้ร่วมกันทั้งสองหน้า: MG_LIST (ข้อมูลส่วนตัว) / MR_ROWS (การเข้าถึง)
+async function loadPeople(){
+  const [eng, ex, canEdit, prof] = await Promise.all([
+    sb.from('engineers').select('*').order('fname'),
+    sb.rpc('list_execs'),
+    fetchCanEditRoles(),
+    sb.from('manager_profiles').select('*'),
+  ]);
+  if (eng.error) throw eng.error;
+  const engs = eng.data || [];
+  // รายชื่อผู้บริหารจาก DB; ใช้ไม่ได้ -> fallback รายชื่อในโค้ด + ปิดการแก้ไข
+  mrListOk = !ex.error && Array.isArray(ex.data);
+  const execEmails = (mrListOk ? ex.data.map(x => x.email || '') : EXEC_ALLOWLIST).map(x => x.toLowerCase());
+  mrCanEdit = mrListOk && canEdit;
+  mgCanPw = canEdit;
+  $('btnAddExec').classList.toggle('fc-hidden', !mrCanEdit);
+  $('btnAddExec2').classList.toggle('fc-hidden', !mrCanEdit);
+
+  ALL_ENGINEERS = engs.map(e => ({ id: e.id, fname: e.fname, lname: e.lname, department: e.department, active: e.active, email: e.email, photo_path: e.photo_path }));
   rebuildEngFilterOptions();
-  renderManageEngList();
+
+  const execSet = new Set(execEmails);
+  const engSet = new Set(engs.map(e => (e.email || '').toLowerCase()));
+  const profOf = new Map((prof.data || []).map(p => [p.email, p]));
+  const managers = execEmails.filter(em => !engSet.has(em)).map(em => {
+    const p = profOf.get(em) || {};
+    return { ...p, id: 'mgr:' + em, email: em, isMgr: true, role: 'exec', name: p.fname ? `${p.fname} ${p.lname}` : nameFromEmail(em) };
+  });
+  MG_LIST = engs.map(e => ({ ...e, isMgr: false, role: execSet.has((e.email || '').toLowerCase()) ? 'both' : 'eng',
+                             name: `${e.fname || ''} ${e.lname || ''}`.trim() })).concat(managers)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  MR_ROWS = MG_LIST.map(e => ({ name: e.name, email: (e.email || '').toLowerCase(), dept: e.department || '', title: e.title || '', tel: e.tel || '',
+                                active: e.active !== false, role: e.role, noEngRow: e.isMgr }))
+    .sort((a, b) => MR_ORDER[a.role] - MR_ORDER[b.role] || a.name.localeCompare(b.name));
+  fillPeopleFilters('mg');
+  fillPeopleFilters('mr');
 }
+function fillPeopleFilters(pre){
+  [['FltDept', 'dept'], ['FltTitle', 'title']].forEach(([id, key]) => {
+    const el = $(pre + id), cur = el.value;
+    const vals = [...new Set(MR_ROWS.map(r => r[key]))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+    el.innerHTML = `<option value="">${t('fltAll')}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')
+      + (MR_ROWS.some(r => !r[key]) ? `<option value="__none">${t('fltNone')}</option>` : '');
+    el.value = cur;
+    if (el.selectedIndex < 0) el.value = '';
+  });
+}
+// r: { name, email, dept, title, tel } — เบอร์โทรเทียบเฉพาะตัวเลข (พิมพ์มี/ไม่มีขีดก็เจอ)
+function matchPerson(pre, r){
+  const dept = $(pre + 'FltDept').value, title = $(pre + 'FltTitle').value;
+  if (dept && (dept === '__none' ? r.dept : r.dept !== dept)) return false;
+  if (title && (title === '__none' ? r.title : r.title !== title)) return false;
+  const q = $(pre + 'Search').value.trim().toLowerCase();
+  if (!q || `${r.name} ${r.email} ${r.tel}`.toLowerCase().includes(q)) return true;
+  const digits = q.replace(/[\s()+-]/g, '');
+  return /^\d+$/.test(digits) && r.tel.replace(/\D/g, '').includes(digits);
+}
+// โหลดใหม่แล้ววาดหน้าที่เปิดอยู่
+async function reloadPeople(){
+  const mg = !$('viewManageEng').classList.contains('fc-hidden');
+  const box = $(mg ? 'mgBox' : 'mrBox');
+  skeleton(box);
+  try { await loadPeople(); } catch (e) { box.innerHTML = `<div class="fc-empty">${esc(e.message || e)}</div>`; return; }
+  mg ? renderManageEngList() : renderManageRoles();
+}
+const loadManageEngList = reloadPeople;
+const loadManageRoles = reloadPeople;
+const ROLE_BADGE = { eng: 'fc-badge--info', both: 'fc-badge--ok', exec: 'fc-badge--warn' };
+const roleLabel = role => t({ eng: 'mrEngOnly', both: 'mrBoth', exec: 'mrExecOnly' }[role]);
+const statusBadge = active => active
+  ? `<span class="fc-badge fc-badge--ok">${t('mgActive')}</span>`
+  : `<span class="fc-badge fc-badge--danger">${t('resignedBadge')}</span>`;
 
 function renderManageEngList(){
   const box = $('mgBox');
-  const q = ($('mgSearch').value || '').trim().toLowerCase();
   const showResigned = $('mgShowResigned').checked;
-  const list = MG_LIST.filter(e => {
-    if (!showResigned && e.active === false) return false;
-    if (!q) return true;
-    return `${e.fname} ${e.lname} ${e.email}`.toLowerCase().includes(q);
-  });
+  const list = MG_LIST.filter(e => (showResigned || e.active !== false)
+    && matchPerson('mg', { name: e.name, email: e.email || '', dept: e.department || '', title: e.title || '', tel: e.tel || '' }));
   if (!list.length) { box.innerHTML = `<div class="fc-empty">${t('noResults')}</div>`; return; }
   box.innerHTML = `<table class="fc-table fc-table--zebra fc-table--grid fc-table--hover" id="mgTable">
     <thead><tr>
-      <th>${t('colEngineer')}</th><th>${t('email')}</th><th>${t('colDept')}</th>
-      <th>${t('mgTitle')}</th><th>${t('mgTel')}</th><th class="fc-c">${t('colStatus')}</th><th class="fc-c">${t('colEdit')}</th>
+      <th>${t('mrColName')}</th><th>${t('email')}</th><th>${t('colDept')}</th>
+      <th>${t('mgTitle')}</th><th>${t('mgTel')}</th><th class="fc-c">${t('mrColRole')}</th><th class="fc-c">${t('colStatus')}</th><th class="fc-c">${t('colEdit')}</th>
     </tr></thead>
     <tbody>${list.map(e => `
       <tr>
-        <td>${esc(e.fname)} ${esc(e.lname)}</td>
+        <td>${esc(e.name)}</td>
         <td style="font-size:12.5px;color:var(--fc-text-dim)">${esc(e.email || '')}</td>
         <td>${esc(e.department || '')}</td>
         <td>${esc(e.title || '')}</td>
-        <td>${esc(e.tel || '')}</td>
-        <td class="fc-c">${e.active === false
-          ? `<span class="fc-badge fc-badge--danger">${t('resignedBadge')}</span>`
-          : `<span class="fc-badge fc-badge--ok">${t('mgActive')}</span>`}</td>
-        <td class="fc-c"><a href="#" class="mg-edit-link" data-id="${e.id}">${t('colEdit')}</a></td>
+        <td style="white-space:nowrap">${esc(e.tel || '')}</td>
+        <td class="fc-c"><span class="fc-badge ${ROLE_BADGE[e.role]}">${roleLabel(e.role)}</span></td>
+        <td class="fc-c">${statusBadge(e.active !== false)}</td>
+        <td class="fc-c">${e.isMgr && !mrCanEdit ? '' : `<a href="#" class="mg-edit-link" data-id="${esc(e.id)}">${t('colEdit')}</a>`}</td>
       </tr>`).join('')}</tbody></table>`;
   box.querySelectorAll('.mg-edit-link').forEach(a => {
     a.onclick = ev => { ev.preventDefault(); openEngEdit(a.dataset.id); };
@@ -1996,6 +2069,9 @@ function openEngEdit(id){
   $('mgLname').value = e.lname || '';
   $('mgDept').innerHTML = DEPT_OPTIONS.map(d => `<option value="${esc(d)}"${d === e.department ? ' selected' : ''}>${esc(d)}</option>`).join('')
     + (e.department && !DEPT_OPTIONS.includes(e.department) ? `<option value="${esc(e.department)}" selected>${esc(e.department)}</option>` : '');
+  $('mgDept').classList.toggle('fc-hidden', e.isMgr);        // วิศวกร: เลือกจากรายการ / ผู้บริหาร: พิมพ์เอง
+  $('mgDeptText').classList.toggle('fc-hidden', !e.isMgr);
+  $('mgDeptText').value = e.department || '';
   $('mgTitle').value = e.title || '';
   $('mgTel').value = e.tel || '';
   $('mgHireDate').value = e.hire_date || '';
@@ -2010,7 +2086,7 @@ function openEngEdit(id){
 async function uploadEngPhoto(file){
   if (!mgEditing || !file) return;
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-  const path = `${mgEditing.id}-${Date.now()}.${ext}`;
+  const path = `${mgEditing.id.replace(/[^\w-]/g, '_')}-${Date.now()}.${ext}`;
   $('mgPhotoStatus').textContent = t('mgPhotoUploading');
   const { error } = await sb.storage.from('engineer-photos').upload(path, file, { contentType: file.type });
   if (error) { $('mgPhotoStatus').textContent = t('mgPhotoUploadFail', { err: error.message }); return; }
@@ -2023,6 +2099,8 @@ async function uploadEngPhoto(file){
 
 function wireManageEngUi(){
   $('mgSearch').oninput = renderManageEngList;
+  $('mgFltDept').onchange = $('mgFltTitle').onchange = renderManageEngList;
+  $('btnAddExec2').onclick = () => openRoleEdit(null);
   $('mgShowResigned').onchange = renderManageEngList;
   $('mgStatusActive').onclick = () => setMgStatusUi(true);
   $('mgStatusResigned').onclick = () => setMgStatusUi(false);
@@ -2046,16 +2124,19 @@ async function saveEngEdit(){
   const willBeActive = $('mgStatusActive').getAttribute('aria-selected') === 'true';
   const payload = {
     fname, lname,
-    department: $('mgDept').value || null,
+    department: (mgEditing.isMgr ? $('mgDeptText').value.trim() : $('mgDept').value) || null,
     title: $('mgTitle').value.trim() || null,
     tel: $('mgTel').value.trim() || null,
     hire_date: $('mgHireDate').value || null,
     active: willBeActive,
     resigned_at: willBeActive ? null : ($('mgResignedAt').value || new Date().toISOString().slice(0, 10)),
   };
+  if (!willBeActive && (mgEditing.email || '').toLowerCase() === ME) { $('mgErr').textContent = t('mgSelfResign'); return; }
   if (mgPendingPhotoPath) payload.photo_path = mgPendingPhotoPath;
   $('mgSave').disabled = true;
-  const { error } = await sb.from('engineers').update(payload).eq('id', mgEditing.id);
+  const { error } = mgEditing.isMgr
+    ? await sb.from('manager_profiles').upsert({ email: mgEditing.email, ...payload, updated_at: new Date().toISOString(), updated_by: ME }, { onConflict: 'email' })
+    : await sb.from('engineers').update(payload).eq('id', mgEditing.id);
   if (error) { $('mgSave').disabled = false; $('mgErr').textContent = error.message; return; }
 
   if (newPw) {
@@ -2146,50 +2227,10 @@ function nameFromEmail(em){
     .map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
 }
 
-async function loadManageRoles(){
-  const box = $('mrBox');
-  skeleton(box);
-  const { data, error } = await sb.from('engineers').select('*').order('fname');
-  if (error) { box.innerHTML = `<div class="fc-empty">${esc(error.message)}</div>`; return; }
-  // รายชื่อผู้บริหารจาก DB (RPC list_execs); ใช้ไม่ได้ -> fallback รายชื่อในโค้ด + ปิดการแก้ไข
-  let execEmails;
-  const { data: ex, error: exErr } = await sb.rpc('list_execs');
-  mrListOk = !exErr && Array.isArray(ex);
-  if (mrListOk) execEmails = ex.map(r => String(r.email || '').toLowerCase());
-  else execEmails = EXEC_ALLOWLIST.map(x => x.toLowerCase());
-  // แก้ได้เฉพาะ "ผู้ดูแลสิทธิ์" (2 บัญชีใน exec_role_admins); can_edit_roles ใช้ไม่ได้/ไม่ใช่ผู้ดูแล = ดูอย่างเดียว
-  mrCanEdit = false;
-  if (mrListOk) {
-    mrCanEdit = await fetchCanEditRoles();
-  }
-  // ข้อมูลส่วนตัวของผู้บริหารที่ไม่มีแถวใน engineers (ยังไม่รัน migrate_manager_profiles.sql -> ว่าง ใช้ชื่อเดาจากอีเมล)
-  const { data: profs } = await sb.from('manager_profiles').select('*');
-  const profOf = new Map((profs || []).map(p => [p.email, p]));
-  $('btnAddExec').classList.toggle('fc-hidden', !mrCanEdit);
-  const execSet = new Set(execEmails);
-  const seen = new Set();
-  MR_ROWS = (data || []).map(e => {
-    const em = (e.email || '').toLowerCase();
-    seen.add(em);
-    return { name: `${e.fname || ''} ${e.lname || ''}`.trim(), email: em, dept: e.department || '', title: e.title || '',
-             id: e.id, fname: e.fname || '', lname: e.lname || '', tel: e.tel || '',
-             active: e.active !== false, role: execSet.has(em) ? 'both' : 'eng', noEngRow: false };
-  });
-  execEmails.forEach(em => {
-    if (seen.has(em)) return;
-    const p = profOf.get(em) || {};
-    MR_ROWS.push({ name: p.fname ? `${p.fname} ${p.lname}` : nameFromEmail(em), email: em, dept: p.department || '', title: p.title || '',
-                   fname: p.fname || '', lname: p.lname || '', tel: p.tel || '', active: true, role: 'exec', noEngRow: true });
-  });
-  MR_ROWS.sort((a, b) => MR_ORDER[a.role] - MR_ORDER[b.role] || a.name.localeCompare(b.name));
-  renderManageRoles();
-}
-
 function renderManageRoles(){
   const box = $('mrBox');
-  const q = ($('mrSearch').value || '').trim().toLowerCase();
   const showResigned = $('mrShowResigned').checked;
-  const base = MR_ROWS.filter(r => (showResigned || r.active) && (!q || `${r.name} ${r.email}`.toLowerCase().includes(q)));
+  const base = MR_ROWS.filter(r => (showResigned || r.active) && matchPerson('mr', r));
   const cnt = { all: base.length, eng: 0, both: 0, exec: 0 };
   base.forEach(r => cnt[r.role]++);
   const label = { all: t('mrAll'), eng: t('mrEngOnly'), both: t('mrBoth'), exec: t('mrExecOnly') };
@@ -2200,8 +2241,6 @@ function renderManageRoles(){
   const list = mrFilter === 'all' ? base : base.filter(r => r.role === mrFilter);
   const note = mrCanEdit ? '' : `<p class="fc-note" style="margin:0 0 var(--fc-s3);color:var(--fc-danger)">${t(mrListOk ? 'mrViewOnly' : 'mrNoRpc')}</p>`;
   if (!list.length) { box.innerHTML = note + `<div class="fc-empty">${t('noResults')}</div>`; return; }
-  const badge = { eng: 'fc-badge--info', both: 'fc-badge--ok', exec: 'fc-badge--warn' };
-  const roleName = { eng: t('mrEngOnly'), both: t('mrBoth'), exec: t('mrExecOnly') };
   box.innerHTML = note + `<table class="fc-table fc-table--zebra fc-table--grid fc-table--hover">
     <thead><tr>
       <th>${t('mrColName')}</th><th>${t('email')}</th><th>${t('colDept')}</th><th>${t('mgTitle')}</th><th>${t('mgTel')}</th>
@@ -2214,11 +2253,8 @@ function renderManageRoles(){
         <td>${esc(r.dept)}</td>
         <td>${esc(r.title)}</td>
         <td style="white-space:nowrap">${esc(r.tel)}</td>
-        <td class="fc-c"><span class="fc-badge ${badge[r.role]}">${roleName[r.role]}</span></td>
-        <td class="fc-c">${r.noEngRow
-          ? `<span class="fc-mut" style="font-size:12px">${t('mrNoEngRow')}</span>`
-          : (r.active ? `<span class="fc-badge fc-badge--ok">${t('mgActive')}</span>`
-                      : `<span class="fc-badge fc-badge--danger">${t('resignedBadge')}</span>`)}</td>
+        <td class="fc-c"><span class="fc-badge ${ROLE_BADGE[r.role]}">${roleLabel(r.role)}</span></td>
+        <td class="fc-c">${statusBadge(r.active)}</td>
         ${mrCanEdit ? `<td class="fc-c"><a href="#" class="mr-edit-link" data-email="${esc(r.email)}">${t('colEdit')}</a></td>` : ''}
       </tr>`).join('')}</tbody></table>`;
   box.querySelectorAll('.mr-edit-link').forEach(a => {
@@ -2239,13 +2275,9 @@ function openRoleEdit(email){
   const r = email ? MR_ROWS.find(x => x.email === email) : null;
   mrEditing = r || null;
   mrWantExec = r ? (r.role === 'exec' || r.role === 'both') : true;
-  $('mrModalHead').textContent = r ? t('mrEditHead') : t('mrAddHead');
-  $('mrEditFname').value = r ? r.fname : '';
-  $('mrEditLname').value = r ? r.lname : '';
-  $('mrEditDept').value  = r ? r.dept : '';
-  $('mrEditDept').disabled = !!r && !r.noEngRow;   // แผนกวิศวกรผูกกับตัวกรอง -> เลือกจากรายการที่หน้า "จัดการวิศวกร"
-  $('mrEditTitle').value = r ? r.title : '';
-  $('mrEditTel').value   = r ? r.tel : '';
+  $('mrModalHead').textContent = r ? `${t('mrEditHead')} — ${r.name}` : t('mrAddHead');
+  $('mrPersonal').classList.toggle('fc-hidden', !!r);   // ข้อมูลส่วนตัวของคนเดิมแก้ที่หน้า "จัดการข้อมูลส่วนตัว"
+  ['Fname', 'Lname', 'Dept', 'Title', 'Tel'].forEach(k => { $('mrEdit' + k).value = ''; });
   resetPwField('mrEdit');
   $('mrEditPwLabel').textContent = t(r ? 'acPwNew' : 'acPwInit');
   $('mrEditEmail').value = r ? r.email : '';
@@ -2271,23 +2303,17 @@ async function saveRoleEdit(){
   const password = $('mrEditPw').value;
   err('');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err(t('mrInvalidEmail'));
-  if (!fname || !lname) return err(t('mgFillNames'));
+  if (!r && (!fname || !lname)) return err(t('mgFillNames'));
   if ((!r || password) && password.length < PW_MIN) return err(t('acPwShort'));
   if (!r && MR_ROWS.some(x => x.email === email && x.role !== 'eng')) return err(t('mrAlready'));
 
   $('mrEditSave').disabled = true;
   try {
-    let msg = t(password ? 'acSavedPw' : 'mgSaved');
+    let msg = t('mgSaved');
     if (!r) {
       const j = await callManageAccount({ action: 'create_manager', email, password, fname, lname, department, title, tel });
       msg = t(j.created ? 'mrCreated' : 'mrCreatedExisting');
     } else {
-      // เฉพาะข้อมูลส่วนตัว — ไม่แตะตารางคะแนน (survey_responses)
-      const { error } = r.noEngRow
-        ? await sb.from('manager_profiles').upsert({ email, fname, lname, department, title, tel,
-            updated_at: new Date().toISOString(), updated_by: ME }, { onConflict: 'email' })
-        : await sb.from('engineers').update({ fname, lname, title, tel }).eq('id', r.id);
-      if (error) throw error;
       if (password) {
         try { await callManageAccount({ action: 'set_password', email, password }); }
         catch (e) { return err(t('acPwFail', { err: e.message || e })); }
@@ -2310,6 +2336,7 @@ async function saveRoleEdit(){
 
 function wireManageRolesUi(){
   $('mrSearch').oninput = renderManageRoles;
+  $('mrFltDept').onchange = $('mrFltTitle').onchange = renderManageRoles;
   $('mrShowResigned').onchange = renderManageRoles;
   $('mrSeg').querySelectorAll('.fc-seg__btn').forEach(b => {
     b.onclick = () => { mrFilter = b.dataset.role; renderManageRoles(); };
