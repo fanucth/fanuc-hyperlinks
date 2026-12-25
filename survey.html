@@ -10,6 +10,7 @@
      *** bump APP_VERSION ทุกครั้งก่อนอัปไฟล์ขึ้น GitHub ***
 
      CHANGELOG:
+       2026.12.25a - สิทธิ์ Engineer ถอน/ให้ได้จาก dashboard (engineers.is_engineer): ถูกถอนแล้วเข้าหน้าสร้าง QR ไม่ได้
        2026.11.26a - ลืมรหัสผ่าน: กรอกรหัสจากอีเมลได้ (pw-reset.js) กันระบบสแกนอีเมลเปิดลิงก์จนใช้ไม่ได้ + แจ้งเมื่อลิงก์เสีย  [หลังขึ้นเว็บแล้ว: เปลี่ยนแม่แบบอีเมล Reset Password ใน Supabase ให้ใช้ {{ .Token }}]
        2026.10.16b - แผนก Service - Robot โชว์เป็น "Robot" ในหน้าภาษาไทย (เดิม "หุ่นยนต์") — ไม่ต้องรัน SQL
        2026.10.16a - หน้าสร้าง QR: ช่อง Service Report No. / Service Order No. ใส่ได้หลายเลข (กด Enter ขึ้นบรรทัดใหม่ บรรทัดละ 1 เลข) และรับเฉพาะ "ตัวเลข"
@@ -390,7 +391,7 @@
    ========================================================================= */
 // เวอร์ชัน — bump ทุกครั้งที่อัปไฟล์ขึ้น GitHub (ดูมุมขวาล่างของหน้า + console)
 // รูปแบบ: YYYY.MM.DD + ตัวอักษร ถ้าอัปหลายรอบในวันเดียว
-const APP_VERSION = "2026.11.26a";
+const APP_VERSION = "2026.12.25a";
 
 const SUPABASE_CONFIG = {
   url: "https://soupmzzqsrwfnqmxevlg.supabase.co",
@@ -526,7 +527,7 @@ const I18N = {
   submitOk:{th:"ส่งแบบสอบถามเรียบร้อย",en:"Survey submitted",ja:"アンケートを送信しました"},
   submitFail:{th:"ส่งไม่สำเร็จ: {err}",en:"Submit failed: {err}",ja:"送信に失敗しました: {err}"},
   loginFail:{th:"เข้าสู่ระบบไม่สำเร็จ: {err}",en:"Sign-in failed: {err}",ja:"ログインに失敗しました: {err}"},
-  noEngineerRow:{th:"ไม่พบข้อมูลพนักงานสำหรับอีเมลนี้ (ยังไม่ได้เพิ่มในตาราง engineers)",en:"No staff record for this email (not added to the engineers table yet).",ja:"このメールの社員データがありません（engineersテーブル未登録）。"},
+  noEngineerRow:{th:"บัญชีนี้ไม่มีสิทธิ์ Engineer — ติดต่อ Admin ของระบบ Survey",en:"This account has no Engineer access — contact a Survey admin",ja:"このアカウントには Engineer 権限がありません。管理者にご連絡ください"},
   linkInvalid:{th:"ลิงก์นี้ไม่ถูกต้องหรือหมดอายุแล้ว",en:"This link is invalid or has expired.",ja:"このリンクは無効か期限切れです。"},
   linkUsed:{th:"แบบสอบถามนี้ถูกตอบไปแล้ว",en:"This survey has already been completed.",ja:"このアンケートは回答済みです。"},
   cfgMissing:{th:"⚠️ ยังไม่ได้ตั้งค่า Supabase (SUPABASE_CONFIG) — ระบบยังเชื่อมต่อฐานข้อมูลไม่ได้",en:"⚠️ Supabase is not configured (SUPABASE_CONFIG) — no database connection yet.",ja:"⚠️ Supabase未設定（SUPABASE_CONFIG）— データベース未接続。"},
@@ -827,8 +828,8 @@ function wireLogin(){
       }
       if (exec) {
         // exec เลือกแท็บวิศวกร: ถ้าเป็นวิศวกรด้วย (มีแถวใน engineers) ให้เข้าโหมดวิศวกรได้ ไม่งั้นแจ้งให้ไปแท็บผู้บริหาร
-        const { data: engRow } = await sb.from('engineers').select('id').eq('email', email).maybeSingle();
-        if (!engRow) {
+        const { data: engRow } = await sb.from('engineers').select('*').eq('email', email).maybeSingle();
+        if (!engRow || engRow.is_engineer === false) {
           await sb.auth.signOut();
           return toast(t('pickManager'), true);
         }
@@ -849,7 +850,8 @@ async function routeStaff(session){
   // exec ที่ไม่ได้เลือกแท็บวิศวกร -> dashboard (เช็ค loginMode ก่อน จะได้ไม่ต้อง query engineers โดยไม่จำเป็น)
   if (exec && loginMode !== 'engineer') { location.href = 'dashboard.html'; return; }
   // engineer: หา row ในตาราง engineers
-  const { data: eng, error } = await sb.from('engineers').select('*').eq('email', email).maybeSingle();
+  const { data: engRow, error } = await sb.from('engineers').select('*').eq('email', email).maybeSingle();
+  const eng = engRow && engRow.is_engineer !== false ? engRow : null;   // ถูกถอนสิทธิ์ Engineer = เหมือนไม่มีแถว
   if (error) { toast(t('connFail',{err:error.message}), true); show('viewLogin'); return; }
   // exec ที่ไม่ใช่วิศวกร (ไม่มีแถวใน engineers) -> dashboard เหมือนเดิม; exec ที่เป็นวิศวกรด้วย + เลือกแท็บวิศวกร -> อยู่หน้านี้
   if (exec && !eng) { location.href = 'dashboard.html'; return; }

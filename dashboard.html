@@ -12,6 +12,8 @@
      UI: FANUC Web UI Kit (fanuc-ui.css) — ต้องอัป fanuc-ui.css ขึ้น repo คู่กัน
 
      CHANGELOG:
+       2026.12.25d - สิทธิ์ 3 ระดับ: Engineer (ทำ survey ของตัวเอง) / Manager (ดูผลของทุกคน อ่านอย่างเดียว) / Admin (เพิ่ม ลบ แก้ไขพนักงาน + สิทธิ์ + คำถาม + พิกัด);
+                     ปุ่มเพิ่มคนเหลือปุ่มเดียว เลือกสิทธิ์ได้ตอนเพิ่ม; ลบคนที่ไม่มีประวัติงานได้  [ต้องรัน migrate_access_levels.sql + deploy manage-account, create-engineer, set-login-access]
        2026.12.25c - เปลี่ยนชื่อหน้า: "จัดการข้อมูลส่วนตัว" (ทุกคนทั้งวิศวกรและผู้บริหาร) / "จัดการการเข้าถึง" (สิทธิ์ + รหัสผ่าน);
                      ผู้บริหารมีสถานะทำงานอยู่/ลาออก; ค้นหาด้วยเบอร์โทร + กรองแผนก/ตำแหน่ง  [ต้องรัน migrate_manager_status.sql]
        2026.12.25b - หน้า "จัดการสิทธิ์": เพิ่มคอลัมน์เบอร์ติดต่อ
@@ -356,8 +358,7 @@
           <select id="mgFltTitle" class="fc-select"></select></label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;align-self:flex-end;padding-bottom:8px;cursor:pointer">
           <input type="checkbox" id="mgShowResigned"> <span data-i18n="mgShowResigned">แสดงคนที่ลาออกแล้วด้วย</span></label>
-        <button class="fc-btn fc-btn--primary fc-btn--sm" id="btnAddEng" data-i18n="mgAddNew">+ เพิ่มวิศวกรใหม่</button>
-        <button class="fc-btn fc-btn--primary fc-btn--sm fc-hidden" id="btnAddExec2" data-i18n="mrAddExec">+ เพิ่มผู้บริหาร</button>
+        <button class="fc-btn fc-btn--primary fc-btn--sm fc-hidden" id="btnAddExec2" data-i18n="mrAddExec">+ เพิ่มพนักงาน</button>
       </div>
     </div>
     <div class="fc-card">
@@ -391,7 +392,7 @@
           <select id="mrFltTitle" class="fc-select"></select></label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;align-self:flex-end;padding-bottom:8px;cursor:pointer">
           <input type="checkbox" id="mrShowResigned"> <span data-i18n="mgShowResigned">แสดงคนที่ลาออกแล้วด้วย</span></label>
-        <button class="fc-btn fc-btn--primary fc-btn--sm fc-hidden" id="btnAddExec" data-i18n="mrAddExec">+ เพิ่มผู้บริหาร</button>
+        <button class="fc-btn fc-btn--primary fc-btn--sm fc-hidden" id="btnAddExec" data-i18n="mrAddExec">+ เพิ่มพนักงาน</button>
       </div>
     </div>
     <div class="fc-card">
@@ -400,8 +401,9 @@
       <div class="fc-seg" id="mrSeg" style="flex-wrap:wrap;margin:var(--fc-s2) 0 var(--fc-s3)">
         <button type="button" class="fc-seg__btn" data-role="all" aria-selected="true"></button>
         <button type="button" class="fc-seg__btn" data-role="eng" aria-selected="false"></button>
-        <button type="button" class="fc-seg__btn" data-role="both" aria-selected="false"></button>
-        <button type="button" class="fc-seg__btn" data-role="exec" aria-selected="false"></button>
+        <button type="button" class="fc-seg__btn" data-role="manager" aria-selected="false"></button>
+        <button type="button" class="fc-seg__btn" data-role="admin" aria-selected="false"></button>
+        <button type="button" class="fc-seg__btn" data-role="none" aria-selected="false"></button>
       </div>
       <div id="mrBox" class="fc-table-wrap fc-table-wrap--tall"></div>
       <p class="fc-note" style="margin-top:var(--fc-s3)" data-i18n="mrNote">หน้านี้ดูอย่างเดียว — รายชื่อผู้บริหารมาจาก EXEC_ALLOWLIST ในโค้ด (ต้องตรงกับตาราง exec_allowlist ในฐานข้อมูล) การเพิ่ม/ลบผู้บริหารต้องแก้ที่นั่น ส่วนวิศวกรเพิ่ม/แก้ได้ที่หน้า "จัดการวิศวกร"</p>
@@ -443,37 +445,6 @@
   </div>
 </div>
 
-<div id="engAddModal" class="fc-modal fc-hidden">
-  <div class="fc-modal__box" style="max-width:480px">
-    <h3 data-i18n="mgAddNewHead">เพิ่มวิศวกรใหม่</h3>
-    <label class="fc-field"><span class="fc-field__label" data-i18n="email">อีเมล</span>
-      <input type="email" id="addEmail" class="fc-input" placeholder="name@fth.fanuc.com"></label>
-    <div class="fc-row" style="gap:var(--fc-s2)">
-      <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgFname">ชื่อ</span>
-        <input type="text" id="addFname" class="fc-input"></label>
-      <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgLname">นามสกุล</span>
-        <input type="text" id="addLname" class="fc-input"></label>
-    </div>
-    <label class="fc-field"><span class="fc-field__label" data-i18n="filterDept">แผนก</span>
-      <select id="addDept" class="fc-select"></select></label>
-    <div class="fc-row" style="gap:var(--fc-s2)">
-      <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgTitle">ตำแหน่ง</span>
-        <input type="text" id="addTitle" class="fc-input"></label>
-      <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgTel">เบอร์ติดต่อ</span>
-        <input type="text" id="addTel" class="fc-input"></label>
-    </div>
-    <label class="fc-field"><span class="fc-field__label" data-i18n="epHireDate">วันเริ่มงาน</span>
-      <input type="date" id="addHireDate" class="fc-input"></label>
-    <p class="fc-note" data-i18n="mgAddNote">ระบบจะสร้างบัญชี login ให้อัตโนมัติ พร้อมรหัสผ่านชั่วคราวให้คัดลอกไปแจ้งวิศวกร</p>
-    <div id="addResult" class="fc-hidden" style="background:var(--fc-zebra);border-radius:var(--fc-radius);padding:var(--fc-s3);margin-bottom:var(--fc-s3);font-family:var(--fc-font-mono);font-size:13px"></div>
-    <p id="addErr" class="fc-field__error" style="min-height:16px"></p>
-    <div class="fc-row" style="gap:var(--fc-s2)">
-      <button class="fc-btn" id="addCancel" style="flex:1" data-i18n="cancel">ยกเลิก</button>
-      <button class="fc-btn fc-btn--primary" id="addSave" style="flex:1" data-i18n="mgCreate">สร้างวิศวกร</button>
-    </div>
-  </div>
-</div>
-
 <!-- แก้สิทธิ์ผู้บริหาร (หน้า จัดการสิทธิ์) -->
 <div id="roleEditModal" class="fc-modal fc-hidden">
   <div class="fc-modal__box" style="max-width:460px;max-height:94vh;overflow:auto">
@@ -487,8 +458,6 @@
       <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgLname">นามสกุล</span>
         <input type="text" id="mrEditLname" class="fc-input"></label>
     </div>
-    <label class="fc-field"><span class="fc-field__label" data-i18n="filterDept">แผนก</span>
-      <input type="text" id="mrEditDept" class="fc-input"></label>
     <div class="fc-row" style="gap:var(--fc-s2)">
       <label class="fc-field" style="flex:1"><span class="fc-field__label" data-i18n="mgTitle">ตำแหน่ง</span>
         <input type="text" id="mrEditTitle" class="fc-input"></label>
@@ -503,13 +472,24 @@
         <input type="checkbox" id="mrEditPwShow"> <span data-i18n="acPwShow">แสดงรหัสผ่าน</span></label>
     </div>
     <div class="fc-field">
-      <span class="fc-field__label" data-i18n="mrExecAccess">สิทธิ์ผู้บริหาร (เข้า Dashboard)</span>
-      <div class="fc-seg">
-        <button type="button" class="fc-seg__btn" id="mrExecOff" data-i18n="mrExecOff">ไม่ใช่ผู้บริหาร</button>
-        <button type="button" class="fc-seg__btn" id="mrExecOn" data-i18n="mrExecOn">เป็นผู้บริหาร</button>
+      <span class="fc-field__label" data-i18n="acEng">ทำ survey (Engineer)</span>
+      <div class="fc-seg" id="mrEngSeg">
+        <button type="button" class="fc-seg__btn" data-v="0" data-i18n="acNo">ไม่ได้</button>
+        <button type="button" class="fc-seg__btn" data-v="1" data-i18n="acYes">ได้</button>
       </div>
     </div>
-    <p class="fc-note" id="mrEditResult"></p>
+    <div class="fc-field">
+      <span class="fc-field__label" data-i18n="acLevel">เข้า Dashboard</span>
+      <div class="fc-seg" id="mrLevelSeg">
+        <button type="button" class="fc-seg__btn" data-v="none" data-i18n="acNo">ไม่ได้</button>
+        <button type="button" class="fc-seg__btn" data-v="manager">Manager</button>
+        <button type="button" class="fc-seg__btn" data-v="admin">Admin</button>
+      </div>
+    </div>
+    <label class="fc-field" id="mrDeptWrap"><span class="fc-field__label" data-i18n="filterDept">แผนก</span>
+      <input type="text" id="mrEditDept" class="fc-input" list="deptList"></label>
+    <datalist id="deptList"></datalist>
+    <p class="fc-note" id="mrEditResult" style="white-space:pre-line"></p>
     <p class="fc-note" id="mrEditNote"></p>
     <p id="mrEditErr" class="fc-field__error" style="min-height:16px"></p>
     <div class="fc-row" style="gap:var(--fc-s2)">
@@ -564,6 +544,7 @@
     </div>
     <p id="mgErr" class="fc-field__error" style="min-height:16px"></p>
     <div class="fc-row" style="gap:var(--fc-s2)">
+      <button class="fc-btn" id="mgDelete" style="color:var(--fc-danger);border-color:var(--fc-danger)" data-i18n="mgDelete">ลบ</button>
       <button class="fc-btn" id="mgCancel" style="flex:1" data-i18n="cancel">ยกเลิก</button>
       <button class="fc-btn fc-btn--primary" id="mgSave" style="flex:1" data-i18n="save">บันทึก</button>
     </div>
@@ -590,7 +571,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 /* ---------- CONFIG ---------- */
-const APP_VERSION = "2026.12.25c";
+const APP_VERSION = "2026.12.25d";
 const SUPABASE_CONFIG = {
   url: "https://soupmzzqsrwfnqmxevlg.supabase.co",
   anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvdXBtenpxc3J3Zm5xbXhldmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0MTg1NTgsImV4cCI6MjEwMzk5NDU1OH0.4WRRr_5qN4CLx6Ip85kzStKkZmTtxAUDr2K4YjWCNs0"
@@ -766,28 +747,16 @@ const I18N = {
   mgPhotoUploading:{th:"กำลังอัปโหลด...",en:"Uploading...",ja:"アップロード中..."},
   mgPhotoUploaded:{th:"อัปโหลดแล้ว — กด บันทึก เพื่อยืนยัน",en:"Uploaded — click Save to confirm",ja:"アップロード完了 — 保存を押して確定してください"},
   mgPhotoUploadFail:{th:"อัปโหลดรูปไม่สำเร็จ: {err}",en:"Photo upload failed: {err}",ja:"写真のアップロードに失敗しました: {err}"},
-  mgAddNew:{th:"+ เพิ่มวิศวกรใหม่",en:"+ Add engineer",ja:"+ エンジニアを追加"},
-  mgAddNewHead:{th:"เพิ่มวิศวกรใหม่",en:"Add new engineer",ja:"新しいエンジニアを追加"},
-  mgAddNote:{th:"ระบบจะสร้างบัญชี login ให้อัตโนมัติ พร้อมรหัสผ่านชั่วคราวให้คัดลอกไปแจ้งวิศวกร",en:"A login account will be created automatically with a temporary password to hand to the engineer",ja:"ログインアカウントが自動作成され、仮パスワードが発行されます（エンジニアに伝えてください）"},
-  mgCreate:{th:"สร้างวิศวกร",en:"Create engineer",ja:"エンジニアを作成"},
-  mgAddFillRequired:{th:"กรอกอีเมล ชื่อ และนามสกุลให้ครบ",en:"Please fill in email, first name, and last name",ja:"メール・名・姓を入力してください"},
-  mgCreateSuccess:{th:"สร้างวิศวกรแล้ว<br>อีเมล: {email}<br>รหัสผ่านชั่วคราว: <b>{pw}</b><br>ให้วิศวกร login แล้วเปลี่ยนรหัสผ่านเองได้ทันที",en:"Engineer created<br>Email: {email}<br>Temporary password: <b>{pw}</b><br>They can log in and change the password themselves",ja:"エンジニアを作成しました<br>メール: {email}<br>仮パスワード: <b>{pw}</b><br>ログイン後にパスワードを変更できます"},
-  mgCreateExisting:{th:"อีเมลนี้มีบัญชี login อยู่แล้ว เพิ่ม/อัปเดตข้อมูลในตาราง engineers ให้แล้ว (ไม่เปลี่ยนรหัสผ่านเดิม)",en:"This email already has a login — engineer record added/updated (existing password unchanged)",ja:"このメールは既にログインがあります。エンジニア情報は追加/更新しました（既存のパスワードは変更していません）"},
-  mgCreateFail:{th:"สร้างวิศวกรไม่สำเร็จ: {err}",en:"Failed to create engineer: {err}",ja:"エンジニアの作成に失敗しました: {err}"},
   manageQ:{th:"จัดการคำถาม",en:"Manage questions",ja:"質問管理"},
   mqHint:{th:"แก้คำถามที่ลูกค้าจะเห็นตอนตอบแบบสอบถาม — มีผลทันทีกับคนที่ตอบหลังจากบันทึก",en:"Edit the questions customers see on the survey — takes effect immediately for responses after saving",ja:"お客様に表示される質問を編集 — 保存後の回答から即時反映されます"},
   manageRoles:{th:"จัดการการเข้าถึง",en:"Manage access",ja:"アクセス管理"},
-  mrHint:{th:"ดูและแก้ว่าใครเป็นวิศวกร / ผู้บริหาร / ทั้งสองอย่าง — คนที่เป็นทั้งสองอย่างเข้าได้ทั้งแท็บ \"วิศวกร\" และ \"ผู้บริหาร\" ที่หน้า login",en:"View and change who is an engineer, a manager, or both — people who are both can use either the \"Engineer\" or \"Management\" tab on the login page",ja:"エンジニア／管理者／兼任を確認・変更できます。兼任の方はログイン画面で「エンジニア」「管理者」どちらのタブも使えます"},
-  mrNote:{th:"หน้านี้จัดการสิทธิ์ผู้บริหารและรหัสผ่าน ส่วนชื่อ แผนก ตำแหน่ง เบอร์ รูป และสถานะทำงานอยู่/ลาออก แก้ที่หน้า \"จัดการข้อมูลส่วนตัว\" — การเปลี่ยนสิทธิ์และรหัสผ่านมีบันทึกประวัติ ผู้ที่ถูกถอนสิทธิ์จะเข้า Dashboard ไม่ได้ในการ login ครั้งถัดไป",en:"Manage manager access and passwords here. Name, department, position, phone, photo and active/resigned status are in \"Manage personal info\". Role and password changes are logged. Someone whose manager access is removed cannot open the dashboard from their next login.",ja:"ここでは管理者権限とパスワードを管理します。氏名・部署・役職・電話・写真・在職状況は「個人情報管理」で変更します。権限とパスワードの変更は記録されます。権限を外された方は次回ログインからダッシュボードに入れません。"},
+  mrHint:{th:"Engineer: ทำ survey และเห็นงานของตัวเองเท่านั้น · Manager: ดูผล survey ของทุกคน (อ่านอย่างเดียว) · Admin: เหมือน Manager และเพิ่ม ลบ แก้ไขพนักงาน สิทธิ์ และคำถามได้",en:"Engineer: runs surveys and sees own jobs only · Manager: views everyone's survey results (read only) · Admin: same as Manager, plus add, delete and edit people, access and questions",ja:"Engineer：自分のアンケートのみ · Manager：全員の結果を閲覧（閲覧のみ） · Admin：Manager に加え、社員・権限・質問の追加/削除/編集"},
+  mrNote:{th:"คนหนึ่งเป็นทั้ง Engineer และ Manager/Admin ได้ (เลือกแท็บตอน login) — ชื่อ เบอร์ รูป และสถานะทำงานอยู่/ลาออก แก้ที่หน้า \"จัดการข้อมูลส่วนตัว\" ทุกการเปลี่ยนสิทธิ์และรหัสผ่านมีบันทึกประวัติ",en:"One person can be an Engineer and also a Manager/Admin (they pick the tab when signing in). Name, phone, photo and active/resigned status are in \"Manage personal info\". Every access and password change is logged.",ja:"Engineer と Manager/Admin は兼任できます（ログイン時にタブを選択）。氏名・電話・写真・在職状況は「個人情報管理」で変更します。権限とパスワードの変更はすべて記録されます。"},
   mrNoRpc:{th:"ยังแก้สิทธิ์ไม่ได้ — ต้องรัน migrate_exec_roles.sql ใน Supabase ก่อน (ตอนนี้แสดงจากรายชื่อในโค้ด ดูอย่างเดียว)",en:"Editing is not available yet — run migrate_exec_roles.sql in Supabase first (showing the list from the code, view only).",ja:"まだ変更できません。先に Supabase で migrate_exec_roles.sql を実行してください（現在はコード内のリストを表示・閲覧のみ）。"},
-  mrViewOnly:{th:"ดูอย่างเดียว — เฉพาะผู้ดูแลสิทธิ์ที่กำหนดไว้ (2 บัญชี) เท่านั้นที่แก้สิทธิ์ได้ (ถ้าเพิ่งอัปเดต ให้รัน migrate_exec_roles.sql อีกครั้งใน Supabase)",en:"View only — only the designated role admins (2 accounts) can change roles. (If you just updated, run migrate_exec_roles.sql again in Supabase.)",ja:"閲覧専用です。権限を変更できるのは指定された権限管理者（2アカウント）のみです。（更新直後は Supabase で migrate_exec_roles.sql を再実行してください）"},
-  mrAddExec:{th:"+ เพิ่มผู้บริหาร",en:"+ Add manager",ja:"+ 管理者を追加"},
+  mrViewOnly:{th:"ดูอย่างเดียว — เฉพาะ Admin เท่านั้นที่แก้ไขได้",en:"View only — only Admins can make changes",ja:"閲覧専用です。変更できるのは Admin のみです"},
+  mrAddExec:{th:"+ เพิ่มพนักงาน",en:"+ Add person",ja:"+ 社員を追加"},
   mrEditHead:{th:"แก้ไขการเข้าถึง",en:"Edit access",ja:"アクセスの編集"},
-  mrAddHead:{th:"เพิ่มผู้บริหาร",en:"Add manager",ja:"管理者を追加"},
-  mrExecAccess:{th:"สิทธิ์ผู้บริหาร (เข้า Dashboard)",en:"Manager access (dashboard)",ja:"管理者権限（ダッシュボード）"},
-  mrExecOn:{th:"เป็นผู้บริหาร",en:"Manager",ja:"管理者"},
-  mrExecOff:{th:"ไม่ใช่ผู้บริหาร",en:"Not a manager",ja:"管理者ではない"},
-  mrResultLabel:{th:"หลังบันทึกจะเป็น:",en:"After saving:",ja:"保存後:"},
+  mrAddHead:{th:"เพิ่มพนักงาน",en:"Add person",ja:"社員を追加"},
   mrRoleNone:{th:"ไม่มีสิทธิ์ใดๆ",en:"No role",ja:"権限なし"},
   acPwNew:{th:"รหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)",en:"New password (leave blank to keep)",ja:"新しいパスワード（空欄＝変更なし）"},
   acPwInit:{th:"รหัสผ่าน (อย่างน้อย 8 ตัว)",en:"Password (at least 8 characters)",ja:"パスワード（8文字以上）"},
@@ -796,22 +765,35 @@ const I18N = {
   acPwFail:{th:"ตั้งรหัสผ่านไม่สำเร็จ: {err}",en:"Failed to set password: {err}",ja:"パスワードの設定に失敗しました: {err}"},
   acSavedPw:{th:"บันทึกข้อมูลและรหัสผ่านใหม่แล้ว",en:"Details and new password saved",ja:"情報と新しいパスワードを保存しました"},
   acNotReady:{th:"ยังไม่ได้ติดตั้งฝั่ง server (manage-account)",en:"server part (manage-account) is not installed yet",ja:"サーバー側（manage-account）が未設定です"},
-  mrAlready:{th:"อีเมลนี้เป็นผู้บริหารอยู่แล้ว — กด \"แก้ไข\" ในตารางแทน",en:"This email is already a manager — use Edit in the table",ja:"このメールは既に管理者です。表の「編集」を使用してください"},
-  mrCreated:{th:"เพิ่มผู้บริหารแล้ว — login ด้วยรหัสผ่านที่ตั้งไว้ได้ทันที",en:"Manager added — they can sign in with the password you set",ja:"管理者を追加しました。設定したパスワードでログインできます"},
+  mrAlready:{th:"อีเมลนี้มีในระบบแล้ว — กด \"แก้ไข\" ในตารางแทน (ถ้าไม่เห็น ให้ติ๊กแสดงคนที่ลาออก)",en:"This email is already in the system — use Edit in the table (tick Show resigned if you cannot see it)",ja:"このメールは既に登録済みです。表の「編集」を使用してください（表示されない場合は退職者も表示）"},
+  mrCreated:{th:"เพิ่มพนักงานแล้ว — login ด้วยรหัสผ่านที่ตั้งไว้ได้ทันที",en:"Person added — they can sign in with the password you set",ja:"社員を追加しました。設定したパスワードでログインできます"},
   mrCreatedExisting:{th:"เพิ่มสิทธิ์แล้ว แต่อีเมลนี้มีบัญชี login อยู่ก่อน จึงยังใช้รหัสผ่านเดิม (เปลี่ยนได้ที่ \"แก้ไข\")",en:"Access added, but this email already had a login, so its old password still applies (change it with Edit)",ja:"権限を追加しましたが、既存アカウントのため以前のパスワードのままです（「編集」で変更可）"},
-  mrAddNote:{th:"ระบบจะสร้างบัญชี login ให้ทันที — แจ้งอีเมลและรหัสผ่านนี้ให้ผู้บริหารเอง (ระบบไม่ส่งอีเมลให้)",en:"A login account is created right away — pass on the email and password yourself (no email is sent)",ja:"ログインアカウントがすぐに作成されます。メールとパスワードはご自身でお伝えください（メール送信なし）"},
-  mrSelfNote:{th:"นี่คือบัญชีของคุณเอง — ถอนสิทธิ์ผู้บริหารของตัวเองไม่ได้ (กันล็อกตัวเองออก)",en:"This is your own account — you cannot remove your own manager access.",ja:"ご自身のアカウントです。自分の管理者権限は外せません。"},
+  mrAddNote:{th:"ระบบจะสร้างบัญชี login ให้ทันที — แจ้งอีเมลและรหัสผ่านนี้ให้เจ้าตัวเอง (ระบบไม่ส่งอีเมลให้)",en:"A login account is created right away — pass on the email and password yourself (no email is sent)",ja:"ログインアカウントがすぐに作成されます。メールとパスワードはご自身でお伝えください（メール送信なし）"},
+  mrSelfNote:{th:"นี่คือบัญชีของคุณเอง — เปลี่ยนระดับของตัวเองไม่ได้ (กันล็อกตัวเองออก)",en:"This is your own account — you cannot change your own level (it could lock you out)",ja:"ご自身のアカウントです。自分の権限レベルは変更できません"},
   mrResignedNote:{th:"คนนี้ลาออกแล้ว (login ถูกบล็อกอยู่)",en:"This person has resigned (login is blocked).",ja:"退職済みです（ログインはブロック中）。"},
   mrInvalidEmail:{th:"กรอกอีเมลให้ถูกต้อง",en:"Please enter a valid email",ja:"正しいメールを入力してください"},
   mrSaved:{th:"บันทึกสิทธิ์แล้ว",en:"Role saved",ja:"権限を保存しました"},
   mrSaveFail:{th:"บันทึกไม่สำเร็จ: {err}",en:"Failed to save: {err}",ja:"保存に失敗しました: {err}"},
   mrAll:{th:"ทั้งหมด",en:"All",ja:"すべて"},
-  mrEngOnly:{th:"วิศวกรอย่างเดียว",en:"Engineer only",ja:"エンジニアのみ"},
-  mrBoth:{th:"วิศวกร + ผู้บริหาร",en:"Engineer + Manager",ja:"兼任（両方）"},
-  mrExecOnly:{th:"ผู้บริหารอย่างเดียว",en:"Manager only",ja:"管理者のみ"},
   mrColName:{th:"ชื่อ",en:"Name",ja:"氏名"},
   mrColRole:{th:"สิทธิ์",en:"Role",ja:"権限"},
   mgSelfResign:{th:"เปลี่ยนสถานะตัวเองเป็นลาออกไม่ได้ (จะล็อกตัวเองออก)",en:"You cannot mark yourself as resigned (it would lock you out)",ja:"自分自身を退職済みにはできません"},
+  acEng:{th:"ทำ survey (Engineer)",en:"Run surveys (Engineer)",ja:"アンケート実施（Engineer）"},
+  acLevel:{th:"เข้า Dashboard",en:"Dashboard access",ja:"ダッシュボード"},
+  acNo:{th:"ไม่ได้",en:"No",ja:"不可"},
+  acYes:{th:"ได้",en:"Yes",ja:"可"},
+  acNone:{th:"ไม่มีสิทธิ์",en:"No access",ja:"権限なし"},
+  acDEng:{th:"Engineer: สร้าง QR ให้ลูกค้าประเมิน และเห็นงานของตัวเองเท่านั้น",en:"Engineer: creates survey QR codes and sees own jobs only",ja:"Engineer：QR作成と自分の案件のみ閲覧"},
+  acDManager:{th:"Manager: ดูผล survey ของทุกคน แก้ไขอะไรไม่ได้",en:"Manager: views everyone's results, cannot change anything",ja:"Manager：全員の結果を閲覧（変更不可）"},
+  acDAdmin:{th:"Admin: ดูผลทุกคน + เพิ่ม ลบ แก้ไขพนักงาน สิทธิ์ และคำถาม",en:"Admin: views everyone's results + adds, deletes and edits people, access and questions",ja:"Admin：全員の結果を閲覧＋社員・権限・質問を管理"},
+  acDNone:{th:"ไม่มีสิทธิ์ใช้ระบบ Survey",en:"No access to the Survey system",ja:"アンケートシステムの利用不可"},
+  acPickOne:{th:"เลือกสิทธิ์อย่างน้อย 1 อย่าง",en:"Choose at least one access",ja:"権限を1つ以上選択してください"},
+  acPickDept:{th:"Engineer ต้องเลือกแผนกจากรายการ",en:"An Engineer needs a department from the list",ja:"Engineer は一覧から部署を選択してください"},
+  acNeedName:{th:"กรอกชื่อ-นามสกุลที่หน้า \"จัดการข้อมูลส่วนตัว\" ก่อน แล้วค่อยเปิดสิทธิ์ Engineer",en:"Fill in first and last name in \"Manage personal info\" before giving Engineer access",ja:"先に「個人情報管理」で氏名を入力してください"},
+  mgDelete:{th:"ลบ",en:"Delete",ja:"削除"},
+  mgDelAsk:{th:"ลบ {name} ({email}) ออกจากระบบ Survey ถาวร?\nกู้คืนไม่ได้ (ถ้าใช้ MyFTH อยู่ บัญชี MyFTH ยังใช้ได้)",en:"Permanently delete {name} ({email}) from the Survey system?\nThis cannot be undone (a MyFTH account, if any, keeps working)",ja:"{name}（{email}）をアンケートシステムから完全に削除しますか？\n元に戻せません（MyFTH のアカウントは残ります）"},
+  mgDeleted:{th:"ลบแล้ว",en:"Deleted",ja:"削除しました"},
+  mgHasHistory:{th:"ลบไม่ได้ เพราะมีประวัติงาน/คะแนนลูกค้าอยู่ — ใช้สถานะ \"ลาออกแล้ว\" แทน",en:"Cannot delete: there are jobs or customer scores. Set the status to Resigned instead",ja:"案件または評価の履歴があるため削除できません。「退職済」を使用してください"},
   fltAll:{th:"— ทั้งหมด —",en:"— All —",ja:"— すべて —"},
   fltNone:{th:"(ไม่ระบุ)",en:"(blank)",ja:"（未設定）"},
   mqSaved:{th:"บันทึกคำถามแล้ว",en:"Question saved",ja:"質問を保存しました"},
@@ -1245,7 +1227,7 @@ async function startDash(){
   $('btnChgPw').classList.remove('fc-hidden');
   $('fEngineer').options[0].text = '— All —';
   $('fDept').options[0].text = '— All —';
-  const { data: engs } = await sb.from('engineers').select('id,fname,lname,department,active,email,photo_path').order('fname');
+  const { data: engs } = await sb.from('engineers').select('*').order('fname');
   ALL_ENGINEERS = engs || [];
   const depts = new Set();
   ALL_ENGINEERS.forEach(e => { if (e.department) depts.add(e.department); });
@@ -1255,13 +1237,13 @@ async function startDash(){
   });
   rebuildEngFilterOptions();
   $('fShowResigned').onchange = rebuildEngFilterOptions;
-  $('btnManageEng').classList.remove('fc-hidden');
+  // Manager เห็นเฉพาะผล survey ; เมนูจัดการทั้งหมดเป็นของ Admin (ฐานข้อมูลบังคับซ้ำด้วย RLS)
+  const isAdmin = await fetchCanEditRoles();
+  ['btnManageEng', 'btnManageQ', 'btnManageRoles', 'geoSwitch'].forEach(id => $(id).classList.toggle('fc-hidden', !isAdmin));
   $('btnManageEng').onclick = () => { show('viewManageEng'); loadManageEngList(); };
   $('btnBackToDash').onclick = () => show('viewDash');
-  $('btnManageQ').classList.remove('fc-hidden');
   $('btnManageQ').onclick = () => { show('viewManageQ'); loadManageQuestions(); };
   $('btnBackToDash2').onclick = () => show('viewDash');
-  $('btnManageRoles').classList.remove('fc-hidden');
   $('btnManageRoles').onclick = () => { show('viewManageRoles'); loadManageRoles(); };
   $('btnBackToDash3').onclick = () => show('viewDash');
   $('btnApply').onclick = applyFilter;
@@ -1277,7 +1259,6 @@ async function startDash(){
   $('qYear').onclick  = () => setRange('year');
   $('qAll').onclick   = () => setRange('all');
   $('fMinN').onchange = () => { rankPage = 0; render(); };
-  $('geoSwitch').classList.remove('fc-hidden');
   $('setGeo').onchange = saveGeoSetting;
   loadGeoSetting();
   loadLeaders();
@@ -1626,7 +1607,7 @@ function renderRanking(){
   // วิศวกรที่ยังทำงานอยู่แต่ยังไม่มีรายการถึงขั้นต่ำ — โชว์ไว้ต่อท้าย (คะแนนเว้นว่าง) แม้ช่วงที่เลือกจะไม่มีข้อมูลเลย
   // ยังเคารพตัวกรองแผนก/วิศวกร เพื่อไม่ให้โชว์คนที่ผู้ใช้กรองออกไปแล้ว
   const noData = ALL_ENGINEERS
-    .filter(e => e.active !== false && !scoredIds.has(e.id)
+    .filter(e => e.active !== false && e.is_engineer !== false && !scoredIds.has(e.id)
       && (!fDeptVal || e.department === fDeptVal) && (!fEngVal || e.id === fEngVal))
     .map(e => ({ engineer_id: e.id, name: `${e.fname||''} ${e.lname||''}`.trim(), dept: e.department || '', active: true, n: 0, q: [0,0,0,0,0], avg: null }))
     .sort((a,b) => a.name.localeCompare(b.name, 'th'));
@@ -1940,11 +1921,12 @@ let mgEditing = null;   // แถว engineers ที่กำลังแก้
 
 // โหลดทุกคนในระบบ (วิศวกร + ผู้บริหาร) ครั้งเดียว ใช้ร่วมกันทั้งสองหน้า: MG_LIST (ข้อมูลส่วนตัว) / MR_ROWS (การเข้าถึง)
 async function loadPeople(){
-  const [eng, ex, canEdit, prof] = await Promise.all([
+  const [eng, ex, canEdit, prof, adm] = await Promise.all([
     sb.from('engineers').select('*').order('fname'),
     sb.rpc('list_execs'),
     fetchCanEditRoles(),
     sb.from('manager_profiles').select('*'),
+    sb.rpc('list_survey_admins'),
   ]);
   if (eng.error) throw eng.error;
   const engs = eng.data || [];
@@ -1956,22 +1938,24 @@ async function loadPeople(){
   $('btnAddExec').classList.toggle('fc-hidden', !mrCanEdit);
   $('btnAddExec2').classList.toggle('fc-hidden', !mrCanEdit);
 
-  ALL_ENGINEERS = engs.map(e => ({ id: e.id, fname: e.fname, lname: e.lname, department: e.department, active: e.active, email: e.email, photo_path: e.photo_path }));
+  ALL_ENGINEERS = engs.map(e => ({ id: e.id, fname: e.fname, lname: e.lname, department: e.department, active: e.active, is_engineer: e.is_engineer, email: e.email, photo_path: e.photo_path }));
   rebuildEngFilterOptions();
 
   const execSet = new Set(execEmails);
   const engSet = new Set(engs.map(e => (e.email || '').toLowerCase()));
   const profOf = new Map((prof.data || []).map(p => [p.email, p]));
-  const managers = execEmails.filter(em => !engSet.has(em)).map(em => {
+  const admSet = new Set((adm.data || []).map(a => (a.email || '').toLowerCase()));
+  const access = (em, isEng) => ({ eng: isEng, level: admSet.has(em) ? 'admin' : execSet.has(em) ? 'manager' : 'none' });
+  // คนที่ไม่อยู่ในตาราง engineers: ผู้บริหาร + คนที่มีแต่ข้อมูลส่วนตัว (ถูกถอนสิทธิ์หมดแล้ว)
+  const others = [...new Set([...execEmails, ...profOf.keys()])].filter(em => !engSet.has(em)).map(em => {
     const p = profOf.get(em) || {};
-    return { ...p, id: 'mgr:' + em, email: em, isMgr: true, role: 'exec', name: p.fname ? `${p.fname} ${p.lname}` : nameFromEmail(em) };
+    return { ...p, id: 'mgr:' + em, email: em, isMgr: true, ...access(em, false), name: p.fname ? `${p.fname} ${p.lname}` : nameFromEmail(em) };
   });
-  MG_LIST = engs.map(e => ({ ...e, isMgr: false, role: execSet.has((e.email || '').toLowerCase()) ? 'both' : 'eng',
-                             name: `${e.fname || ''} ${e.lname || ''}`.trim() })).concat(managers)
+  MG_LIST = engs.map(e => ({ ...e, isMgr: false, ...access((e.email || '').toLowerCase(), e.is_engineer !== false),
+                             name: `${e.fname || ''} ${e.lname || ''}`.trim() })).concat(others)
     .sort((a, b) => a.name.localeCompare(b.name));
   MR_ROWS = MG_LIST.map(e => ({ name: e.name, email: (e.email || '').toLowerCase(), dept: e.department || '', title: e.title || '', tel: e.tel || '',
-                                active: e.active !== false, role: e.role, noEngRow: e.isMgr }))
-    .sort((a, b) => MR_ORDER[a.role] - MR_ORDER[b.role] || a.name.localeCompare(b.name));
+                                active: e.active !== false, eng: e.eng, level: e.level, hasName: !!e.fname }));
   fillPeopleFilters('mg');
   fillPeopleFilters('mr');
 }
@@ -2005,8 +1989,14 @@ async function reloadPeople(){
 }
 const loadManageEngList = reloadPeople;
 const loadManageRoles = reloadPeople;
-const ROLE_BADGE = { eng: 'fc-badge--info', both: 'fc-badge--ok', exec: 'fc-badge--warn' };
-const roleLabel = role => t({ eng: 'mrEngOnly', both: 'mrBoth', exec: 'mrExecOnly' }[role]);
+function accessBadges(r){
+  const b = [];
+  if (r.eng) b.push(['info', 'Engineer']);
+  if (r.level === 'manager') b.push(['warn', 'Manager']);
+  if (r.level === 'admin') b.push(['danger', 'Admin']);
+  if (!b.length) return `<span class="fc-mut" style="font-size:12px">${t('acNone')}</span>`;
+  return b.map(([c, l]) => `<span class="fc-badge fc-badge--${c}">${l}</span>`).join(' ');
+}
 const statusBadge = active => active
   ? `<span class="fc-badge fc-badge--ok">${t('mgActive')}</span>`
   : `<span class="fc-badge fc-badge--danger">${t('resignedBadge')}</span>`;
@@ -2029,9 +2019,9 @@ function renderManageEngList(){
         <td>${esc(e.department || '')}</td>
         <td>${esc(e.title || '')}</td>
         <td style="white-space:nowrap">${esc(e.tel || '')}</td>
-        <td class="fc-c"><span class="fc-badge ${ROLE_BADGE[e.role]}">${roleLabel(e.role)}</span></td>
+        <td class="fc-c">${accessBadges(e)}</td>
         <td class="fc-c">${statusBadge(e.active !== false)}</td>
-        <td class="fc-c">${e.isMgr && !mrCanEdit ? '' : `<a href="#" class="mg-edit-link" data-id="${esc(e.id)}">${t('colEdit')}</a>`}</td>
+        <td class="fc-c">${!mrCanEdit ? '' : `<a href="#" class="mg-edit-link" data-id="${esc(e.id)}">${t('colEdit')}</a>`}</td>
       </tr>`).join('')}</tbody></table>`;
   box.querySelectorAll('.mg-edit-link').forEach(a => {
     a.onclick = ev => { ev.preventDefault(); openEngEdit(a.dataset.id); };
@@ -2079,6 +2069,7 @@ function openEngEdit(id){
   $('mgErr').textContent = '';
   resetPwField('mg');
   $('mgPwWrap').classList.toggle('fc-hidden', !mgCanPw);
+  $('mgDelete').classList.toggle('fc-hidden', (e.email || '').toLowerCase() === ME);
   setMgStatusUi(e.active !== false);
   $('engEditModal').classList.remove('fc-hidden');
 }
@@ -2109,9 +2100,7 @@ function wireManageEngUi(){
   wirePwField('mg');
   $('mgPhotoPick').onclick = () => $('mgPhotoFile').click();
   $('mgPhotoFile').onchange = () => { const f = $('mgPhotoFile').files[0]; if (f) uploadEngPhoto(f); };
-  $('btnAddEng').onclick = openAddEng;
-  $('addCancel').onclick = () => $('engAddModal').classList.add('fc-hidden');
-  $('addSave').onclick = saveNewEngineer;
+  $('mgDelete').onclick = deletePerson;
 }
 
 async function saveEngEdit(){
@@ -2167,47 +2156,21 @@ async function saveEngEdit(){
   }
 }
 
-/* ---------- เพิ่มวิศวกรใหม่ (สร้าง Auth login ผ่าน Edge Function create-engineer + แถว engineers) ---------- */
-function openAddEng(){
-  $('addEmail').value = ''; $('addFname').value = ''; $('addLname').value = '';
-  $('addTitle').value = ''; $('addTel').value = ''; $('addHireDate').value = '';
-  $('addDept').innerHTML = DEPT_OPTIONS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-  $('addErr').textContent = '';
-  $('addResult').classList.add('fc-hidden'); $('addResult').innerHTML = '';
-  $('addSave').disabled = false;
-  $('engAddModal').classList.remove('fc-hidden');
-}
-async function saveNewEngineer(){
-  const email = $('addEmail').value.trim().toLowerCase();
-  const fname = $('addFname').value.trim();
-  const lname = $('addLname').value.trim();
-  if (!email || !fname || !lname) { $('addErr').textContent = t('mgAddFillRequired'); return; }
-  $('addSave').disabled = true;
-  $('addErr').textContent = '';
+/* ---------- ลบคนออกจากระบบ (เฉพาะคนที่ไม่มีประวัติงาน/คะแนน — server ตรวจ) ---------- */
+async function deletePerson(){
+  const e = mgEditing;
+  if (!e || !confirm(t('mgDelAsk', { name: e.name, email: e.email }))) return;
+  $('mgDelete').disabled = true;
+  $('mgErr').textContent = '';
   try {
-    const { data: { session } } = await sb.auth.getSession();
-    const res = await fetch(`${SUPABASE_CONFIG.url}/functions/v1/create-engineer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_CONFIG.anonKey, Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({
-        email, fname, lname,
-        department: $('addDept').value || null,
-        title: $('addTitle').value.trim() || null,
-        tel: $('addTel').value.trim() || null,
-        hire_date: $('addHireDate').value || null,
-      }),
-    });
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok || j.error) throw new Error(j.error || res.status);
-    $('addResult').classList.remove('fc-hidden');
-    $('addResult').innerHTML = j.created
-      ? t('mgCreateSuccess', { email, pw: j.tempPassword })
-      : t('mgCreateExisting');
+    await callManageAccount({ action: 'delete_person', email: e.email });
+    $('engEditModal').classList.add('fc-hidden');
+    toast(t('mgDeleted'));
     loadManageEngList();
-  } catch (e) {
-    $('addErr').textContent = t('mgCreateFail', { err: e.message || e });
+  } catch (x) {
+    $('mgErr').textContent = x.message === 'has_history' ? t('mgHasHistory') : (x.message || x);
   } finally {
-    $('addSave').disabled = false;
+    $('mgDelete').disabled = false;
   }
 }
 
@@ -2218,8 +2181,8 @@ let mrFilter = 'all';
 let mrCanEdit = false;      // true เมื่อเป็นผู้ดูแลสิทธิ์ (can_edit_roles) และรัน migrate_exec_roles.sql แล้ว
 let mrListOk = false;       // true เมื่อ RPC list_execs ใช้ได้
 let mrEditing = null;       // แถวที่กำลังแก้ (null = เพิ่มผู้บริหารใหม่)
-let mrWantExec = false;
-const MR_ORDER = { eng: 0, both: 1, exec: 2 };
+let mrWant = { eng: false, level: 'none' };   // สิทธิ์ที่เลือกอยู่ในหน้าต่าง
+const MR_FILTERS = { all: () => true, eng: r => r.eng, manager: r => r.level === 'manager', admin: r => r.level === 'admin', none: r => !r.eng && r.level === 'none' };
 
 // ผู้บริหารที่ไม่มีแถวใน engineers ไม่มีชื่อ -> เดาจากอีเมล ito.masayuki@... -> "Ito Masayuki"
 function nameFromEmail(em){
@@ -2231,14 +2194,12 @@ function renderManageRoles(){
   const box = $('mrBox');
   const showResigned = $('mrShowResigned').checked;
   const base = MR_ROWS.filter(r => (showResigned || r.active) && matchPerson('mr', r));
-  const cnt = { all: base.length, eng: 0, both: 0, exec: 0 };
-  base.forEach(r => cnt[r.role]++);
-  const label = { all: t('mrAll'), eng: t('mrEngOnly'), both: t('mrBoth'), exec: t('mrExecOnly') };
+  const label = { all: t('mrAll'), eng: 'Engineer', manager: 'Manager', admin: 'Admin', none: t('acNone') };
   $('mrSeg').querySelectorAll('.fc-seg__btn').forEach(b => {
-    b.textContent = `${label[b.dataset.role]} (${cnt[b.dataset.role]})`;
+    b.textContent = `${label[b.dataset.role]} (${base.filter(MR_FILTERS[b.dataset.role]).length})`;
     b.setAttribute('aria-selected', b.dataset.role === mrFilter ? 'true' : 'false');
   });
-  const list = mrFilter === 'all' ? base : base.filter(r => r.role === mrFilter);
+  const list = base.filter(MR_FILTERS[mrFilter]);
   const note = mrCanEdit ? '' : `<p class="fc-note" style="margin:0 0 var(--fc-s3);color:var(--fc-danger)">${t(mrListOk ? 'mrViewOnly' : 'mrNoRpc')}</p>`;
   if (!list.length) { box.innerHTML = note + `<div class="fc-empty">${t('noResults')}</div>`; return; }
   box.innerHTML = note + `<table class="fc-table fc-table--zebra fc-table--grid fc-table--hover">
@@ -2253,7 +2214,7 @@ function renderManageRoles(){
         <td>${esc(r.dept)}</td>
         <td>${esc(r.title)}</td>
         <td style="white-space:nowrap">${esc(r.tel)}</td>
-        <td class="fc-c"><span class="fc-badge ${ROLE_BADGE[r.role]}">${roleLabel(r.role)}</span></td>
+        <td class="fc-c">${accessBadges(r)}</td>
         <td class="fc-c">${statusBadge(r.active)}</td>
         ${mrCanEdit ? `<td class="fc-c"><a href="#" class="mr-edit-link" data-email="${esc(r.email)}">${t('colEdit')}</a></td>` : ''}
       </tr>`).join('')}</tbody></table>`;
@@ -2262,19 +2223,31 @@ function renderManageRoles(){
   });
 }
 
-// แสดงสิทธิ์ที่จะได้หลังบันทึก (ตามสถานะวิศวกรปัจจุบัน + ตัวเลือกผู้บริหาร)
+// วาดตัวเลือกสิทธิ์ + คำอธิบายว่าทำอะไรได้บ้าง
 function updateRoleEditUi(){
-  $('mrExecOn').setAttribute('aria-selected', mrWantExec ? 'true' : 'false');
-  $('mrExecOff').setAttribute('aria-selected', mrWantExec ? 'false' : 'true');
-  const isEng = mrEditing ? !mrEditing.noEngRow : false;
-  const res = isEng ? (mrWantExec ? t('mrBoth') : t('mrEngOnly')) : (mrWantExec ? t('mrExecOnly') : t('mrRoleNone'));
-  $('mrEditResult').textContent = `${t('mrResultLabel')} ${res}`;
+  const self = !!mrEditing && mrEditing.email === ME;
+  $('mrEngSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', (b.dataset.v === '1') === mrWant.eng ? 'true' : 'false'));
+  $('mrLevelSeg').querySelectorAll('button').forEach(b => {
+    b.setAttribute('aria-selected', b.dataset.v === mrWant.level ? 'true' : 'false');
+    b.disabled = self && b.dataset.v !== mrWant.level;   // เปลี่ยนระดับตัวเองไม่ได้
+  });
+  $('mrDeptWrap').classList.toggle('fc-hidden', !mrNeedsDept());
+  const d = [];
+  if (mrWant.eng) d.push(t('acDEng'));
+  if (mrWant.level === 'manager') d.push(t('acDManager'));
+  if (mrWant.level === 'admin') d.push(t('acDAdmin'));
+  $('mrEditResult').textContent = d.length ? d.join('\n') : t('acDNone');
+}
+// ถามแผนกตอนเพิ่มคนใหม่ หรือเปิดสิทธิ์ Engineer ให้คนที่แผนกยังไม่อยู่ในรายการแผนก service
+function mrNeedsDept(){
+  return !mrEditing || (mrWant.eng && !mrEditing.eng && !DEPT_OPTIONS.includes(mrEditing.dept));
 }
 
 function openRoleEdit(email){
   const r = email ? MR_ROWS.find(x => x.email === email) : null;
   mrEditing = r || null;
-  mrWantExec = r ? (r.role === 'exec' || r.role === 'both') : true;
+  mrWant = r ? { eng: r.eng, level: r.level } : { eng: true, level: 'none' };
+  $('deptList').innerHTML = DEPT_OPTIONS.map(d => `<option value="${esc(d)}"></option>`).join('');
   $('mrModalHead').textContent = r ? `${t('mrEditHead')} — ${r.name}` : t('mrAddHead');
   $('mrPersonal').classList.toggle('fc-hidden', !!r);   // ข้อมูลส่วนตัวของคนเดิมแก้ที่หน้า "จัดการข้อมูลส่วนตัว"
   ['Fname', 'Lname', 'Dept', 'Title', 'Tel'].forEach(k => { $('mrEdit' + k).value = ''; });
@@ -2285,8 +2258,6 @@ function openRoleEdit(email){
   $('mrEditErr').textContent = '';
   const me = (ME || '').toLowerCase();
   const isSelf = !!r && r.email === me;
-  // ถอนสิทธิ์ตัวเองไม่ได้ (กันล็อกตัวเองออก) — ปุ่ม "ไม่ใช่ผู้บริหาร" ใช้ไม่ได้
-  $('mrExecOff').disabled = isSelf || !r;
   $('mrEditNote').textContent = isSelf ? t('mrSelfNote')
     : (r && !r.active ? t('mrResignedNote') : (!r ? t('mrAddNote') : ''));
   updateRoleEditUi();
@@ -2305,22 +2276,27 @@ async function saveRoleEdit(){
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err(t('mrInvalidEmail'));
   if (!r && (!fname || !lname)) return err(t('mgFillNames'));
   if ((!r || password) && password.length < PW_MIN) return err(t('acPwShort'));
-  if (!r && MR_ROWS.some(x => x.email === email && x.role !== 'eng')) return err(t('mrAlready'));
+  if (!r && MR_ROWS.some(x => x.email === email)) return err(t('mrAlready'));
+  if (!r && !mrWant.eng && mrWant.level === 'none') return err(t('acPickOne'));
+  if (mrWant.eng && mrNeedsDept() && !DEPT_OPTIONS.includes(department)) return err(t('acPickDept'));
+  if (r && mrWant.eng && !r.eng && !r.hasName) return err(t('acNeedName'));
 
   $('mrEditSave').disabled = true;
   try {
     let msg = t('mgSaved');
     if (!r) {
-      const j = await callManageAccount({ action: 'create_manager', email, password, fname, lname, department, title, tel });
+      const j = await callManageAccount({ action: 'create_person', email, password, fname, lname, department, title, tel,
+        engineer: mrWant.eng, level: mrWant.level });
       msg = t(j.created ? 'mrCreated' : 'mrCreatedExisting');
     } else {
       if (password) {
         try { await callManageAccount({ action: 'set_password', email, password }); }
         catch (e) { return err(t('acPwFail', { err: e.message || e })); }
       }
-      if (mrWantExec !== (r.role !== 'eng')) {
-        const { error: roleErr } = await sb.rpc('set_exec_role', { p_email: email, p_make_exec: mrWantExec });
-        if (roleErr) throw roleErr;
+      if (mrWant.eng !== r.eng || mrWant.level !== r.level) {
+        const { error: accErr } = await sb.rpc('set_access', { p_email: email, p_engineer: mrWant.eng, p_level: mrWant.level,
+          p_department: mrNeedsDept() ? department : null });
+        if (accErr) throw accErr;
       }
     }
     resetPwField('mrEdit');
@@ -2342,8 +2318,8 @@ function wireManageRolesUi(){
     b.onclick = () => { mrFilter = b.dataset.role; renderManageRoles(); };
   });
   $('btnAddExec').onclick = () => openRoleEdit(null);
-  $('mrExecOn').onclick  = () => { mrWantExec = true;  updateRoleEditUi(); };
-  $('mrExecOff').onclick = () => { if (!$('mrExecOff').disabled) { mrWantExec = false; updateRoleEditUi(); } };
+  $('mrEngSeg').querySelectorAll('button').forEach(b => { b.onclick = () => { mrWant.eng = b.dataset.v === '1'; updateRoleEditUi(); }; });
+  $('mrLevelSeg').querySelectorAll('button').forEach(b => { b.onclick = () => { mrWant.level = b.dataset.v; updateRoleEditUi(); }; });
   $('mrEditCancel').onclick = () => $('roleEditModal').classList.add('fc-hidden');
   $('mrEditSave').onclick = saveRoleEdit;
   wirePwField('mrEdit');
